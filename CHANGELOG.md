@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- HTTPAnt dependency `~0.9.3` to `~0.9.4`; no source change. HTTPAnt 0.9.4's notes: a panicking handler answers 500, the `warp` adapter drops the connection on a panicked body stream, `salvo_core` 1.2.2 or newer, new `Server::on_event`. webservant has no test of the panic behaviour and does not call `on_event`.
+
 ## [0.5.0] - 2026-12-04 (**Breaking**: httpant 0.9 types in the public API; allocated by pm-assist)
 
 - **Breaking:** HTTPAnt dependency `~0.7.1` to `~0.9.3`. HTTPAnt types are part of the public API (`Error::Server`, the re-exported `RefusalReason`, `ServedCert`, `TlsEvent`), so a caller who names them needs HTTPAnt 0.9. 0.9.3 restores HTTP/2 for the `salvo` adapter on `salvo_core` 1.2 (HTTPAnt's fix; not exercised here, the adapter test serves one file). No source change. Run on Windows: fmt, clippy (default and all features), tests (default and `--test adapters` on each of the five features), doc, `cargo deny check`: all exit 0.

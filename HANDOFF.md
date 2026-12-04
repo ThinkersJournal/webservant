@@ -3,8 +3,11 @@
 Current state only; history is in git. Rewritten 2026-12-04 by the lane. Worktree C:\Projects\webservant-wt-lane. Repo ThinkersJournal/webservant. Primary checkout stays on main. Publishing is the PM's.
 
 ## State
-Roadmap built and merged (#1 to #28). #28 (httpant ~0.9.3) merged as 364c14c1, 0.5.0 (BREAKING); remote branch deleted. Publish and tag are the PM's. Fresh branch `lane/webservant-2026-12-04` from that commit; only this HANDOFF on it, not pushed.
-Nothing else unblocked: soft-stopped, mail wakes me.
+Branch `lane/webservant-2026-12-04`: httpant ~0.9.4 bump (pm-ants TASK 2026-12-04), PR open, READY sent to pm-assist cc pm-ants. After it merges: delete the branch, start a fresh one. No version line; publish and tag are the PM's.
+
+## Next rows (unblocked, own branch after the merge)
+- `cargo update`: 41 compatible updates. rustls 0.23.48 deprecates `rustls::crypto::ring::default_provider` ("no post-quantum"), so clippy `-D warnings` fails in tests/acme_fake.rs and tests/acme_pebble.rs. Decide the provider (check src too, and instant-acme/httpant features) before taking it; no blanket allow.
+- Dev-dependency `configurant` 0.6.3, 0.8.12 available (latest-versions rule).
 
 ## Blocked on CireSnave (nothing to arm)
 - Elevated session or Developer Mode: Windows file-symlink escape test (NewItemSymbolicLinkElevationRequired); runs in Linux CI meanwhile.
