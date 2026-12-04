@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Breaking:** HTTPAnt dependency `~0.7.1` to `~0.9.3`. HTTPAnt types are part of the public API (`Error::Server`, the re-exported `RefusalReason`, `ServedCert`, `TlsEvent`), so a caller who names them needs HTTPAnt 0.9. 0.9.3 restores HTTP/2 for the `salvo` adapter on `salvo_core` 1.2 (HTTPAnt's fix; not exercised here, the adapter test serves one file). No source change. Run on Windows: fmt, clippy (default and all features), tests (default and `--test adapters` on each of the five features), doc, `cargo deny check`: all exit 0.
+
 ## [0.4.16] - 2026-11-27
 
 - Docs only (README audit, adapter and `Settings` rows, run not read): a scratch crate depending on webservant `=0.4.13` from crates.io with all five adapter features, building each site from a `Settings` JSON value and `Site::from_settings(..).start()`, served a file (`200`, body matched) and a missing file (`404`) on hyper, axum, actix-web, poem, salvo and warp, Windows host; a misspelled `Settings` key is refused naming the key and the allowed ones; a site with no `files` and no proxy fails at `start()` with `there is nothing to serve`. README drops adapters and `Settings` from the not-exercised list and says SIGTERM was run on Linux in a container only (registry binary, Docker, 2026-11-26). Not exercised: ACME against a real CA, SIGTERM under systemd or on Windows, the systemd unit, file-symlink escape on Windows (creating one needs Administrator; blocked on this box, runs in Linux CI).

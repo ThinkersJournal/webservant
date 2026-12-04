@@ -3,10 +3,11 @@
 Current state only; history is in git. Rewritten 2026-11-26 by the lane. Worktree C:\Projects\webservant-wt-lane. Repo ThinkersJournal/webservant. Primary checkout stays on main. Publishing is the PM's.
 
 ## State
-Roadmap built and merged (#1 to #26). PR #27 (branch `lane/webservant-sigterm-audit`, docs only) is open and in the gate; READY sent to pm-assist cc pm-ants 2026-11-27. Version is the gate's. When #27 merges: delete branch, `git worktree remove`, start a fresh branch.
+Roadmap built and merged (#1 to #27). #27 merged 2026-11-27 (main c7ed8e2c, 0.4.16, docs only); branch deleted. Worktree now on fresh branch `lane/webservant-2026-11-27` (no commits yet). Version is the gate's.
+httpant 0.9.3 bump (pm-ants TASK 2026-12-04) is on this branch, PR sent to pm-assist; when it merges: delete branch, start a fresh one. Nothing else unblocked (both audit rows CireSnave-blocked): soft-stop, mail wakes me.
 
-## WAITs (each audit row blocked; arm on restart)
-- WAIT webservant#27 merge: check `gh pr view 27 --json state`; then cleanup above.
+## WAITs (each audit row blocked)
+- WAIT httpant-bump PR merge: `gh pr list --head lane/webservant-2026-11-27 --state all`.
 - WAIT elevated-session-or-Developer-Mode (CireSnave): Windows file-symlink escape test needs Administrator (NewItemSymbolicLinkElevationRequired); runs in Linux CI meanwhile.
 - WAIT host (CireSnave): systemd unit, real-CA ACME, production, phone on mobile data: never run, no host.
 
