@@ -148,3 +148,69 @@ fn configurant_validates_before_webservant_sees_anything() {
         );
     }
 }
+
+#[test]
+fn environment_overrides_the_file_and_flags_override_both() {
+    let schema = Schema::parse(SCHEMA).unwrap();
+    let env = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    };
+    let s: Settings = Loader::new(&schema)
+        .file("w.toml", FILE)
+        .env(env(&[
+            ("WEBSERVANT_NAME", "env.example.org"),
+            ("WEBSERVANT_BIND", "0.0.0.0:8443"),
+            ("WEBSERVANT_ACME_CHECK_EVERY_SECS", "60"),
+            ("PATH", "/ignored"),
+        ]))
+        .cli(
+            ["--name", "cli.example.org", "--max-body=5"]
+                .map(String::from)
+                .to_vec(),
+        )
+        .build()
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .deserialize()
+        .unwrap();
+    assert_eq!(s.name, "cli.example.org", "flag over environment over file");
+    assert_eq!(s.bind.as_deref(), Some("0.0.0.0:8443"));
+    assert_eq!(s.max_body_bytes, Some(5));
+    assert_eq!(s.acme.unwrap().check_every_secs, Some(60));
+    assert_eq!(s.http_bind.as_deref(), Some("0.0.0.0:80"), "file kept");
+    assert_eq!(s.proxy.len(), 1);
+
+    // With no file at all, and a misspelled variable under the prefix refused by name.
+    let s: Settings = Loader::new(&schema)
+        .env(env(&[
+            ("WEBSERVANT_NAME", "a.org"),
+            ("WEBSERVANT_ACME_CONTACT", "a@b.org"),
+            ("WEBSERVANT_ACME_ALSO_NAMES", "www.a.org"),
+        ]))
+        .cli(vec!["--staging".into()])
+        .build()
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .deserialize()
+        .unwrap();
+    let acme = s.acme.unwrap();
+    assert!(acme.staging);
+    assert_eq!(acme.also_names, ["www.a.org"]);
+    let err = Loader::new(&schema)
+        .env(env(&[("WEBSERVANT_NAME", "a"), ("WEBSERVANT_FILS", "x")]))
+        .build()
+        .expect_err("a typo under the prefix is refused");
+    assert!(format!("{err:?}").contains("WEBSERVANT_FILS"), "{err:?}");
+}
+
+/// Every single-valued setting has an environment name, so a new key cannot be added without one.
+#[test]
+fn every_value_in_the_schema_has_an_environment_name() {
+    let schema = Schema::parse(SCHEMA).unwrap();
+    assert!(schema.values().len() >= 16);
+    for v in schema.values() {
+        let want = format!("WEBSERVANT_{}", v.key.replace('.', "_").to_uppercase());
+        assert_eq!(v.env.as_deref(), Some(want.as_str()), "{}", v.key);
+    }
+}

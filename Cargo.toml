@@ -9,7 +9,7 @@ readme = "README.md"
 keywords = ["web-server", "https", "acme", "static-files", "reverse-proxy"]
 categories = ["web-programming::http-server", "network-programming"]
 # Only what a user needs; the tests, project notes, CI files and the hand-off are not shipped.
-include = ["src/**", "examples/**", "docs/QUICKSTART.md", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE-APACHE", "Cargo.toml"]
+include = ["src/**", "examples/**", "configurant.toml", "docs/QUICKSTART.md", "README.md", "CHANGELOG.md", "LICENSE-MIT", "LICENSE-APACHE", "Cargo.toml"]
 
 [dependencies]
 bytes = "1.12.1"
