@@ -851,3 +851,52 @@ async fn a_damaged_account_file_is_not_quoted_in_the_error() {
     assert!(text.contains("account file is damaged"), "{text}");
     assert!(!text.contains("CANARY"), "{text}");
 }
+
+/// A failed renewal is kept in `status()` and sent as an event: neither may quote the damaged account file.
+#[tokio::test]
+async fn a_failed_renewal_does_not_quote_the_account_file_in_status_or_events() {
+    let _gate = GATE.lock().await;
+    let f = fixture();
+    let directory = "https://ca.invalid/dir";
+    // A stored certificate that is due but still valid, so the next start serves it and tries to renew.
+    let mut ca = FakeCa::new();
+    ca.age_days = 80;
+    let acme = || {
+        Acme::new("me@example.test")
+            .store(&f.store)
+            .directory(directory)
+            .check_every(Duration::from_secs(3600))
+    };
+    let base = || {
+        Site::new("localhost")
+            .files(&f.root)
+            .bind("127.0.0.1:0")
+            .http_bind("127.0.0.1:0")
+    };
+    let first = base().acme(acme().client(ca)).start().await.unwrap();
+    first.shutdown().await.unwrap();
+    let accounts = f.store.join("accounts");
+    fs::create_dir_all(&accounts).unwrap();
+    fs::write(
+        accounts.join("https___ca_invalid_dir.json"),
+        "\"CANARY-ACCOUNT-KEY\"",
+    )
+    .unwrap();
+
+    let events: Arc<Mutex<String>> = Arc::default();
+    let sink = Arc::clone(&events);
+    let running = base()
+        .acme(acme().on_event(move |e| sink.lock().unwrap().push_str(&format!("{e:?}"))))
+        .start()
+        .await
+        .unwrap();
+    let certs = running.certificates().unwrap();
+    let status = format!("{:?}", certs.status());
+    let now = certs.renew_now().await.unwrap_err();
+    running.shutdown().await.unwrap();
+    let events = events.lock().unwrap().clone();
+    for text in [status, events, format!("{now} {now:?}")] {
+        assert!(text.contains("account file is damaged"), "{text}");
+        assert!(!text.contains("CANARY"), "{text}");
+    }
+}

@@ -60,7 +60,7 @@ standard names of the mechanisms; skip them until you need them.
   issuance against Let's Encrypt **staging** with a throwaway store, keeps nothing, and tells you which step failed (for example that the certificate
   authority could not reach port 80 on this machine). Run it before the real thing.
 - **A config file.** `webservant serve --config site.toml` (or `check`) takes the whole site from a TOML file of `Settings`, with no other site option beside it.
-  A misspelled key is refused by name. Relative paths are relative to the directory you run it from.
+  A misspelled key or a wrong value is refused with its line and column (the file is never quoted). Relative paths are relative to the directory you run it from.
 
   ```toml
   # site.toml

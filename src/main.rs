@@ -66,8 +66,14 @@ fn suggestion(typed: &str) -> Option<&'static str> {
 fn settings_from_file(path: &str, read: Read) -> Result<webservant::Settings, String> {
     let text = read(path).map_err(|e| format!("cannot read the config file `{path}`: {e}"))?;
     // Windows editors may start the file with a byte order mark, which is not TOML.
-    toml::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("the config file `{path}` is not a valid site: {e}"))
+    let text = text.trim_start_matches('\u{feff}');
+    // Only the position: a parser's own message quotes the file, which may hold something private.
+    toml::from_str(text).map_err(|e| {
+        let before = text.get(..e.span().map_or(0, |s| s.start)).unwrap_or("");
+        let line = before.matches('\n').count() + 1;
+        let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
+        format!("the config file `{path}` is not a valid site: line {line}, column {column}")
+    })
 }
 
 type Read<'a> = &'a dyn Fn(&str) -> std::io::Result<String>;
@@ -294,6 +300,33 @@ mod tests {
     /// Every `webservant ...` command line shown in a code block of the README and the quickstart must be accepted by the real argument parser,
     /// so a page cannot teach a flag that does not exist.
     #[test]
+    fn a_config_file_error_does_not_quote_the_file() {
+        // A broken line, a value of the wrong type, and an unknown key: each is something a parser's own message would repeat.
+        for text in [
+            "name = \"x\"
+bind = CANARY-VALUE
+",
+            "name = \"x\"
+proxy = \"http://user:CANARY-VALUE@host\"
+",
+            "name = \"x\"
+CANARY-VALUE = 1
+",
+        ] {
+            let e = settings_from_args_with(
+                vec!["serve".into(), "--config".into(), "site.toml".into()],
+                &|_| Ok(text.to_owned()),
+            )
+            .unwrap_err();
+            assert!(
+                e.contains("not a valid site") && e.contains("line 2"),
+                "{e}"
+            );
+            assert!(!e.contains("CANARY"), "{e}");
+        }
+    }
+
+    #[test]
     fn the_documented_commands_parse() {
         let mut seen = 0;
         // The file `--config` examples point at is the README's own `toml` block, so that is checked too.
@@ -439,7 +472,7 @@ mod tests {
         }
         let typo = |_: &str| Ok("name = \"a\"\nfils = \"pub\"\n".to_owned());
         let e = settings_from_args_with(args(&["serve", "--config", "s.toml"]), &typo).unwrap_err();
-        assert!(e.contains("s.toml") && e.contains("fils"), "{e}");
+        assert!(e.contains("s.toml") && e.contains("line 2"), "{e}");
         let e = settings_from_args(args(&["serve", "--config", "no/such.toml"])).unwrap_err();
         assert!(
             e.contains("cannot read") && e.contains("no/such.toml"),
