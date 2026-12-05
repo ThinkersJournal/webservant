@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Dev-dependency ConfigurAnt 0.8.15 to 0.9.0; `configurant.toml` is unchanged and the ConfigurAnt tests pass with it. Lockfile updates. Not breaking.
+
 ## [0.5.3] - 2026-12-05 (allocated by pm-assist; dependency fix; not breaking)
 
 - Dev-dependency ConfigurAnt 0.8.14 to 0.8.15. Not breaking.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `Settings` filled by ConfigurAnt (published 0.8.14) through the schema in `configurant.toml`: layering, validation, and binding to the
+//! `Settings` filled by ConfigurAnt (published 0.9.0) through the schema in `configurant.toml`: layering, validation, and binding to the
 //! struct. The same document read directly with serde is the cross-check, so a key the schema forgot shows up as a difference.
 
 use configurant::{Loader, Schema};
