@@ -8,10 +8,12 @@ automatic HTTPS: webservant serve --files DIR --name HOST --acme you@example.org
 forward a path to an app: webservant serve --files DIR --proxy /api=http://127.0.0.1:3000   (--proxy may repeat; --files is then optional)\n\
 will automatic HTTPS work here? (one staging issuance, nothing kept): webservant check --name HOST --acme you@example.org --files DIR\n\
 example: webservant serve --files ./public\n\
+from a TOML file instead of flags: webservant serve --config site.toml   (also `check`; no other site option with it)\n\
 this serves ./public at http://127.0.0.1:8080/ until Ctrl-C";
 
 /// Every option the command line knows, for "did you mean".
-const OPTIONS: [&str; 20] = [
+const OPTIONS: [&str; 21] = [
+    "--config",
     "--name",
     "--files",
     "--bind",
@@ -60,7 +62,27 @@ fn suggestion(typed: &str) -> Option<&'static str> {
         .map(|(_, o)| o)
 }
 
+/// The site described by a TOML file. Relative paths in it are relative to the working directory, like paths given as flags.
+fn settings_from_file(path: &str, read: Read) -> Result<webservant::Settings, String> {
+    let text = read(path).map_err(|e| format!("cannot read the config file `{path}`: {e}"))?;
+    // Windows editors may start the file with a byte order mark, which is not TOML.
+    let text = text.trim_start_matches('\u{feff}');
+    // Only the position: a parser's own message quotes the file, which may hold something private.
+    toml::from_str(text).map_err(|e| {
+        let before = text.get(..e.span().map_or(0, |s| s.start)).unwrap_or("");
+        let line = before.matches('\n').count() + 1;
+        let column = before.chars().rev().take_while(|c| *c != '\n').count() + 1;
+        format!("the config file `{path}` is not a valid site: line {line}, column {column}")
+    })
+}
+
+type Read<'a> = &'a dyn Fn(&str) -> std::io::Result<String>;
+
 fn settings_from_args(args: Vec<String>) -> Result<webservant::Settings, String> {
+    settings_from_args_with(args, &|p| std::fs::read_to_string(p))
+}
+
+fn settings_from_args_with(args: Vec<String>, read: Read) -> Result<webservant::Settings, String> {
     let mut it = args.into_iter();
     match it.next().as_deref() {
         Some("serve" | "check") => {}
@@ -79,12 +101,21 @@ fn settings_from_args(args: Vec<String>) -> Result<webservant::Settings, String>
     let (mut acme, mut staging, mut store, mut http_bind, mut also) =
         (None, false, None, None, Vec::new());
     let mut check_every: Option<u64> = None;
+    let (mut config, mut other_flags): (Option<String>, bool) = (None, false);
     while let Some(flag) = it.next() {
+        other_flags |= flag != "--config";
         let mut value = |what: &str| {
             it.next()
                 .ok_or_else(|| format!("`{what}` needs a value.\n{USAGE}"))
         };
         match flag.as_str() {
+            "--config" => {
+                if config.replace(value("--config")?).is_some() {
+                    return Err(format!(
+                        "`--config` was given twice: use one file.\n{USAGE}"
+                    ));
+                }
+            }
             "--name" => name = value("--name")?,
             "--files" => files = Some(value("--files")?),
             "--bind" => bind = Some(value("--bind")?),
@@ -129,6 +160,14 @@ fn settings_from_args(args: Vec<String>) -> Result<webservant::Settings, String>
                 ));
             }
         }
+    }
+    if let Some(path) = config {
+        if other_flags {
+            return Err(format!(
+                "`--config` cannot be combined with other site options: put them in the file.\n{USAGE}"
+            ));
+        }
+        return settings_from_file(&path, read);
     }
     if acme.is_none()
         && (staging
@@ -261,8 +300,43 @@ mod tests {
     /// Every `webservant ...` command line shown in a code block of the README and the quickstart must be accepted by the real argument parser,
     /// so a page cannot teach a flag that does not exist.
     #[test]
+    fn a_config_file_error_does_not_quote_the_file() {
+        // A broken line, a value of the wrong type, and an unknown key: each is something a parser's own message would repeat.
+        for text in [
+            "name = \"x\"
+bind = CANARY-VALUE
+",
+            "name = \"x\"
+proxy = \"http://user:CANARY-VALUE@host\"
+",
+            "name = \"x\"
+CANARY-VALUE = 1
+",
+        ] {
+            let e = settings_from_args_with(
+                vec!["serve".into(), "--config".into(), "site.toml".into()],
+                &|_| Ok(text.to_owned()),
+            )
+            .unwrap_err();
+            assert!(
+                e.contains("not a valid site") && e.contains("line 2"),
+                "{e}"
+            );
+            assert!(!e.contains("CANARY"), "{e}");
+        }
+    }
+
+    #[test]
     fn the_documented_commands_parse() {
         let mut seen = 0;
+        // The file `--config` examples point at is the README's own `toml` block, so that is checked too.
+        let site_toml = include_str!("../README.md")
+            .replace('\r', "")
+            .split_once("```toml\n  # site.toml\n")
+            .and_then(|(_, rest)| rest.split_once("```"))
+            .expect("the README shows a site.toml")
+            .0
+            .to_owned();
         for (name, text) in [
             ("README.md", include_str!("../README.md")),
             ("docs/QUICKSTART.md", include_str!("../docs/QUICKSTART.md")),
@@ -277,7 +351,7 @@ mod tests {
                 if in_block && line.starts_with("webservant ") && !line.contains("...") {
                     let args: Vec<String> =
                         line.split_whitespace().skip(1).map(str::to_owned).collect();
-                    settings_from_args(args)
+                    settings_from_args_with(args, &|_| Ok(site_toml.clone()))
                         .unwrap_or_else(|e| panic!("{name}: `{line}` does not parse: {e}"));
                     seen += 1;
                 }
@@ -375,6 +449,35 @@ mod tests {
         let e = settings_from_args(args(&["serve", "--zzzzzzzz", "x"])).unwrap_err();
         assert!(!e.contains("Did you mean"), "{e}");
         assert_eq!(suggestion("--acm"), Some("--acme"));
+    }
+
+    #[test]
+    fn a_config_file_is_the_whole_site() {
+        let read = |_: &str| Ok("\u{feff}name = \"example.org\"\nfiles = \"pub\"\n".to_owned());
+        for command in ["serve", "check"] {
+            let s = settings_from_args_with(args(&[command, "--config", "s.toml"]), &read).unwrap();
+            assert_eq!(s.name, "example.org");
+            assert_eq!(s.files.as_deref(), Some(std::path::Path::new("pub")));
+        }
+        for mixed in [
+            &["serve", "--config", "s.toml", "--dotfiles"][..],
+            &["serve", "--bind", "127.0.0.1:0", "--config", "s.toml"][..],
+            &["serve", "--config", "s.toml", "--config", "t.toml"][..],
+            &["serve", "--config"][..],
+        ] {
+            assert!(
+                settings_from_args_with(args(mixed), &read).is_err(),
+                "{mixed:?}"
+            );
+        }
+        let typo = |_: &str| Ok("name = \"a\"\nfils = \"pub\"\n".to_owned());
+        let e = settings_from_args_with(args(&["serve", "--config", "s.toml"]), &typo).unwrap_err();
+        assert!(e.contains("s.toml") && e.contains("line 2"), "{e}");
+        let e = settings_from_args(args(&["serve", "--config", "no/such.toml"])).unwrap_err();
+        assert!(
+            e.contains("cannot read") && e.contains("no/such.toml"),
+            "{e}"
+        );
     }
 
     #[test]

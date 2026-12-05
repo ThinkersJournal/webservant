@@ -263,7 +263,8 @@ impl Store {
         match std::fs::read(self.account_file(url)) {
             Ok(b) => serde_json::from_slice(&b)
                 .map(Some)
-                .map_err(|e| AcmeError(format!("the stored account file is damaged ({e}). Delete `{}` to create a new account.", self.account_file(url).display()))),
+                // Only the position: a parser's own message can quote the file, which holds the account's private key.
+                .map_err(|e| AcmeError(format!("the stored account file is damaged (line {}, column {}). Delete `{}` to create a new account.", e.line(), e.column(), self.account_file(url).display()))),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(AcmeError(format!("cannot read the stored account: {e}. Check the permissions of `{}`.", self.dir.display()))),
         }

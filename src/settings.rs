@@ -145,7 +145,7 @@ impl Site {
             }
             site = site.proxy_with(&r.prefix, &r.upstream, o);
         }
-        // A table with nothing set in it is the same as no table: settings systems that bind by dotted key (ConfigurAnt) produce an empty
+        // A table with nothing set in it is the same as no table: some settings systems that bind by dotted key (ConfigurAnt 0.6.3 did) produce an empty
         // `tls` and `acme` whenever the schema declares keys under them, whether or not any was set, and that must not turn automatic
         // certificates on or demand a contact.
         if let Some(t) = s.tls.as_ref().filter(|t| **t != TlsFiles::default()) {

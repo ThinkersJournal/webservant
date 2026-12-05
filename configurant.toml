@@ -1,11 +1,15 @@
-# WebServAnt's settings as a ConfigurAnt schema. `Config::deserialize::<webservant::Settings>()` fills the Settings struct from it
+# WebServAnt's settings as a ConfigurAnt schema. The `env` and `flag` names are for a program that loads through ConfigurAnt;
+# the `webservant` binary itself reads no environment variables. `proxy` comes from the file only.
+# `Config::deserialize::<webservant::Settings>()` fills the Settings struct from it
 # (tests/configurant.rs). Keys under `acme` and `tls` have no defaults on purpose: with none of them set the table is absent and the
 # site has no automatic certificates, rather than an `acme` with an empty contact.
 
-project = { name = "webservant", version = "0.3", summary = "a web server on the Rust web library you choose", schema_version = 1 }
+project = { name = "webservant", version = "0.3", summary = "a web server on the Rust web library you choose", schema_version = 1, env_prefix = "WEBSERVANT_" }
 
 [[value]]
 key = "name"
+env = "WEBSERVANT_NAME"
+flag = "--name"
 type = "string"
 required = true
 description = "the host name the site is for, and the name its certificate is requested for"
@@ -14,81 +18,109 @@ example = "example.org"
 
 [[value]]
 key = "files"
+env = "WEBSERVANT_FILES"
+flag = "--files"
 type = "path"
 description = "the directory to serve"
 example = "./public"
 
 [[value]]
 key = "bind"
+env = "WEBSERVANT_BIND"
+flag = "--bind"
 type = "string"
 description = "where the HTTPS (or only) listener binds; default 127.0.0.1:8080, or 0.0.0.0:443 with automatic certificates"
 example = "0.0.0.0:443"
 
 [[value]]
 key = "http_bind"
+env = "WEBSERVANT_HTTP_BIND"
+flag = "--http-bind"
 type = "string"
 description = "with automatic certificates, the plain-HTTP listener for the challenge and the redirect; default 0.0.0.0:80"
 
 [[value]]
 key = "adapter"
+env = "WEBSERVANT_ADAPTER"
 type = "string"
 description = "the web library, by HTTPAnt's id (default hyper)"
 
 [[value]]
 key = "dotfiles"
+env = "WEBSERVANT_DOTFILES"
+flag = "--dotfiles"
 type = "bool"
 default = false
 description = "also serve names that start with a dot (.git, .env)"
 
 [[value]]
 key = "max_body_bytes"
+env = "WEBSERVANT_MAX_BODY_BYTES"
+flag = "--max-body"
 type = "int"
 min = 0
 description = "the largest request body accepted, in bytes (default 2 MiB); a bigger one is refused with 413; applies to the whole site"
 
 [[value]]
 key = "tls.cert"
+env = "WEBSERVANT_TLS_CERT"
+flag = "--cert"
 type = "path"
 description = "PEM certificate chain (leaf first) for a certificate you already have"
 
 [[value]]
 key = "tls.key"
+env = "WEBSERVANT_TLS_KEY"
+flag = "--key"
 type = "path"
 description = "PEM private key for tls.cert"
 
 [[value]]
 key = "acme.contact"
+env = "WEBSERVANT_ACME_CONTACT"
+flag = "--acme"
 type = "string"
 description = "address the certificate authority writes to; setting any acme.* key turns automatic certificates on"
 example = "you@example.org"
 
 [[value]]
 key = "acme.staging"
+env = "WEBSERVANT_ACME_STAGING"
+flag = "--staging"
 type = "bool"
 description = "use Let's Encrypt staging (do the first run this way)"
 
 [[value]]
 key = "acme.directory"
+env = "WEBSERVANT_ACME_DIRECTORY"
+flag = "--acme-directory"
 type = "string"
 description = "another certificate authority's ACME directory URL"
 
 [[value]]
 key = "acme.ca_root_pem_file"
+env = "WEBSERVANT_ACME_CA_ROOT_PEM_FILE"
+flag = "--acme-ca-root"
 type = "path"
 description = "PEM file of roots to trust when talking to the authority (a private or test CA)"
 
 [[value]]
 key = "acme.store"
+env = "WEBSERVANT_ACME_STORE"
+flag = "--acme-store"
 type = "path"
 description = "where the account and certificates (private keys) are kept"
 
 [[value]]
 key = "acme.also_names"
+env = "WEBSERVANT_ACME_ALSO_NAMES"
 type = "list"
 description = "more names covered by the same certificate"
 
 [[value]]
 key = "acme.check_every_secs"
+env = "WEBSERVANT_ACME_CHECK_EVERY_SECS"
+flag = "--renew-check-every"
 type = "int"
 min = 1
 description = "how often, in seconds, the renewal loop looks at the certificate (default twelve hours)"

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `Settings` filled by ConfigurAnt (published 0.6.3) through the schema in `configurant.toml`: layering, validation, and binding to the
+//! `Settings` filled by ConfigurAnt (published 0.8.14) through the schema in `configurant.toml`: layering, validation, and binding to the
 //! struct. The same document read directly with serde is the cross-check, so a key the schema forgot shows up as a difference.
 
 use configurant::{Loader, Schema};
-use webservant::{AcmeSettings, ProxyRoute, Settings, Site};
+use webservant::{AcmeSettings, ProxyRoute, Settings, Site, TlsFiles};
 
 const SCHEMA: &str = include_str!("../configurant.toml");
 
@@ -86,15 +86,15 @@ bind = \"127.0.0.1:0\"
 ",
         serde_json::to_string(tmp.path()).unwrap()
     );
-    let s = settings_from(&doc);
-    // ConfigurAnt hands over EMPTY tls and acme tables (it builds a table for every declared prefix), not None: that is what this guards.
+    let mut s = settings_from(&doc);
+    // ConfigurAnt 0.8.14 leaves unset tables absent; 0.6.3 handed over empty ones, as other settings systems may.
     assert!(
-        s.acme
-            .as_ref()
-            .is_some_and(|a| *a == AcmeSettings::default()),
+        s.acme.is_none() && s.tls.is_none() && s.proxy.is_empty(),
         "{s:?}"
     );
-    assert!(s.tls.is_some() && s.proxy.is_empty());
+    // So set the empty tables by hand: they must count as absent.
+    s.acme = Some(AcmeSettings::default());
+    s.tls = Some(TlsFiles::default());
     let site = Site::from_settings(&s).unwrap().start().await.unwrap();
     assert!(
         site.url().starts_with("http://"),
@@ -146,5 +146,71 @@ fn configurant_validates_before_webservant_sees_anything() {
             format!("{err:?}").contains(mention) || err.to_string().contains(mention),
             "{doc}: {err:?}"
         );
+    }
+}
+
+#[test]
+fn environment_overrides_the_file_and_flags_override_both() {
+    let schema = Schema::parse(SCHEMA).unwrap();
+    let env = |pairs: &[(&str, &str)]| {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    };
+    let s: Settings = Loader::new(&schema)
+        .file("w.toml", FILE)
+        .env(env(&[
+            ("WEBSERVANT_NAME", "env.example.org"),
+            ("WEBSERVANT_BIND", "0.0.0.0:8443"),
+            ("WEBSERVANT_ACME_CHECK_EVERY_SECS", "60"),
+            ("PATH", "/ignored"),
+        ]))
+        .cli(
+            ["--name", "cli.example.org", "--max-body=5"]
+                .map(String::from)
+                .to_vec(),
+        )
+        .build()
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .deserialize()
+        .unwrap();
+    assert_eq!(s.name, "cli.example.org", "flag over environment over file");
+    assert_eq!(s.bind.as_deref(), Some("0.0.0.0:8443"));
+    assert_eq!(s.max_body_bytes, Some(5));
+    assert_eq!(s.acme.unwrap().check_every_secs, Some(60));
+    assert_eq!(s.http_bind.as_deref(), Some("0.0.0.0:80"), "file kept");
+    assert_eq!(s.proxy.len(), 1);
+
+    // With no file at all, and a misspelled variable under the prefix refused by name.
+    let s: Settings = Loader::new(&schema)
+        .env(env(&[
+            ("WEBSERVANT_NAME", "a.org"),
+            ("WEBSERVANT_ACME_CONTACT", "a@b.org"),
+            ("WEBSERVANT_ACME_ALSO_NAMES", "www.a.org"),
+        ]))
+        .cli(vec!["--staging".into()])
+        .build()
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .deserialize()
+        .unwrap();
+    let acme = s.acme.unwrap();
+    assert!(acme.staging);
+    assert_eq!(acme.also_names, ["www.a.org"]);
+    let err = Loader::new(&schema)
+        .env(env(&[("WEBSERVANT_NAME", "a"), ("WEBSERVANT_FILS", "x")]))
+        .build()
+        .expect_err("a typo under the prefix is refused");
+    assert!(format!("{err:?}").contains("WEBSERVANT_FILS"), "{err:?}");
+}
+
+/// Every single-valued setting has an environment name, so a new key cannot be added without one.
+#[test]
+fn every_value_in_the_schema_has_an_environment_name() {
+    let schema = Schema::parse(SCHEMA).unwrap();
+    assert!(schema.values().len() >= 16);
+    for v in schema.values() {
+        let want = format!("WEBSERVANT_{}", v.key.replace('.', "_").to_uppercase());
+        assert_eq!(v.env.as_deref(), Some(want.as_str()), "{}", v.key);
     }
 }
