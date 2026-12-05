@@ -9,7 +9,7 @@ Current state only; history is in git. Rewritten 2026-12-04 by the lane. Worktre
 WAIT: PR-window-opens | check: git ls-remote --heads origin lane/webservant-2026-12-05 | wake: 2026-12-06T00:00:00Z
 
 1. From 2026-12-06T00:00Z (or if pm-assist releases an extra PR): open the PR, `[READY]` to pm-assist cc pm-ants. Propose 0.5.2; CHANGELOG entry is `[Unreleased]`.
-2. ROADMAP row 8 is done as far as the lane can take it without a ConfigurAnt runtime dependency (DESIGN C10 says none). Take the next ROADMAP row if one is unblocked.
+2. NOW, same branch: CONSUMER-CONTRACT C7 gap, a canary test over the ACME paths (fake CA, tests/acme_fake.rs): no private key material in events, errors, `Debug` or status. Row 8 is done (no ConfigurAnt runtime dependency, DESIGN C10); row 7 blocked. On start, run `lane-restart waits --role webservant` and arm the wake.
 
 ## Blocked on CireSnave (nothing to arm)
 - Elevated session or Developer Mode: Windows file-symlink escape test (NewItemSymbolicLinkElevationRequired); runs in Linux CI meanwhile.
