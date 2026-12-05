@@ -485,9 +485,9 @@ dependencies = [
 
 [[package]]
 name = "configurant"
-version = "0.8.14"
+version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d4f1fd361f2574848a4deef7da0bb64136c3d2f088e62bd34b74ecdca28c0dc"
+checksum = "5869e328d9ba81cda339287dce77c3f91b9a4402ba6317dbc9c42638b596c3cb"
 dependencies = [
  "clap",
  "redactant",
@@ -961,9 +961,9 @@ dependencies = [
 
 [[package]]
 name = "httpant"
-version = "0.9.4"
+version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c7b54d0706f399e4895eb35961f41c0be9979c67a73b889c630f2ab3c26ff66"
+checksum = "26b52068d4c9d73b9d00bd938634cfc087916cdf03c762431a548360fe16c9b6"
 dependencies = [
  "httpant-client",
  "httpant-core",
@@ -972,9 +972,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-client"
-version = "0.9.4"
+version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "288f0b207ac78255b6a4c35c7e93b941d88fc8a513dfd37fbdab1b6dc5953d16"
+checksum = "48c156d7a9625e0888b0d8a695e97e32a5fd1ad18f3e563ca9906cfc32597633"
 dependencies = [
  "bytes",
  "http-body",
@@ -991,9 +991,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-core"
-version = "0.9.4"
+version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56246004ce87d15d810b5082bc46eb0af16c11c0c039b769bb166a2d1be936e9"
+checksum = "aa5a30dcb13f14f8ff54f4ad108f20d2212d1ff5f0fb0115fc8968e411769f5c"
 dependencies = [
  "bytes",
  "http 1.6.0",
@@ -1007,9 +1007,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-server"
-version = "0.9.4"
+version = "0.9.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1a55cee49f4c7691b8508fd439eda774193636df5d711bfe613baddca2378df"
+checksum = "e80df9d609ca6bd3c916884fa3d9f4c17886d8755c601c743f74e1869d658b4b"
 dependencies = [
  "actix-http",
  "actix-service",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "webservant"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "bytes",
  "configurant",
