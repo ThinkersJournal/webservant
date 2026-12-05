@@ -934,9 +934,9 @@ dependencies = [
 
 [[package]]
 name = "httpant"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84dfa271ca3c3c0278e4d450fd091fe942794eefbf1b40a068d84be8386c53b2"
+checksum = "6c7b54d0706f399e4895eb35961f41c0be9979c67a73b889c630f2ab3c26ff66"
 dependencies = [
  "httpant-client",
  "httpant-core",
@@ -945,9 +945,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-client"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7884f7921fcffa6353580416ea0c99acfabdd12e4a9a9f93e9567101864ed49e"
+checksum = "288f0b207ac78255b6a4c35c7e93b941d88fc8a513dfd37fbdab1b6dc5953d16"
 dependencies = [
  "bytes",
  "http-body",
@@ -964,9 +964,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-core"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e996f782bd7b6afc57314a57c5b5a86a5507868f81619e25d938d1192a88eaa"
+checksum = "56246004ce87d15d810b5082bc46eb0af16c11c0c039b769bb166a2d1be936e9"
 dependencies = [
  "bytes",
  "http 1.5.0",
@@ -980,9 +980,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-server"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80b72800053b0117aaa1215d47704913c2a5f98e2ee803b01a59f6399e13dbff"
+checksum = "e1a55cee49f4c7691b8508fd439eda774193636df5d711bfe613baddca2378df"
 dependencies = [
  "actix-http",
  "actix-service",
@@ -2694,7 +2694,7 @@ dependencies = [
 
 [[package]]
 name = "webservant"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "bytes",
  "configurant",
