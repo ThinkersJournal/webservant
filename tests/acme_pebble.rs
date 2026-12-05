@@ -272,7 +272,7 @@ async fn handshake(root_pem: &str, name: &str, port: u16) -> Result<(), String> 
             .add(cert.map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     }
-    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
+    let provider = ClientConfig::builder().crypto_provider().clone();
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?

@@ -61,7 +61,7 @@ standard names of the mechanisms; skip them until you need them.
   authority could not reach port 80 on this machine). Run it before the real thing.
 - **Configuration as data.** `Settings` (serde; a misspelled key is an error that names it) and `Site::from_settings` build the same site as the
   builder and the command line, so a settings system or a file in any serde format can drive it with no code. `configurant.toml` is the schema that lets
-  [ConfigurAnt](https://crates.io/crates/configurant) fill it (layering, required keys and ranges are checked there; tested with ConfigurAnt 0.6.3).
+  [ConfigurAnt](https://crates.io/crates/configurant) fill it (layering, required keys and ranges are checked there; tested with ConfigurAnt 0.8.14).
 - **The web library is a setting.** Hyper by default; after `cargo add webservant --features axum` (or actix-web, poem, salvo, warp),
   `.adapter("axum")` picks another and nothing else changes. Without the feature, the error says to turn it on.
 - **Errors name the problem.** Messages say what went wrong and, where we know the fix (turn on a feature, free port 80, correct a key), what to do about it. Not every message has a fix to give.

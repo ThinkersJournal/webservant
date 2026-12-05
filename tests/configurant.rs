@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `Settings` filled by ConfigurAnt (published 0.6.3) through the schema in `configurant.toml`: layering, validation, and binding to the
+//! `Settings` filled by ConfigurAnt (published 0.8.14) through the schema in `configurant.toml`: layering, validation, and binding to the
 //! struct. The same document read directly with serde is the cross-check, so a key the schema forgot shows up as a difference.
 
 use configurant::{Loader, Schema};
-use webservant::{AcmeSettings, ProxyRoute, Settings, Site};
+use webservant::{AcmeSettings, ProxyRoute, Settings, Site, TlsFiles};
 
 const SCHEMA: &str = include_str!("../configurant.toml");
 
@@ -86,15 +86,15 @@ bind = \"127.0.0.1:0\"
 ",
         serde_json::to_string(tmp.path()).unwrap()
     );
-    let s = settings_from(&doc);
-    // ConfigurAnt hands over EMPTY tls and acme tables (it builds a table for every declared prefix), not None: that is what this guards.
+    let mut s = settings_from(&doc);
+    // ConfigurAnt 0.8.14 leaves unset tables absent; 0.6.3 handed over empty ones, as other settings systems may.
     assert!(
-        s.acme
-            .as_ref()
-            .is_some_and(|a| *a == AcmeSettings::default()),
+        s.acme.is_none() && s.tls.is_none() && s.proxy.is_empty(),
         "{s:?}"
     );
-    assert!(s.tls.is_some() && s.proxy.is_empty());
+    // So set the empty tables by hand: they must count as absent.
+    s.acme = Some(AcmeSettings::default());
+    s.tls = Some(TlsFiles::default());
     let site = Site::from_settings(&s).unwrap().start().await.unwrap();
     assert!(
         site.url().starts_with("http://"),

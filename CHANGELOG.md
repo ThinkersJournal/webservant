@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased] (dependencies; version for pm-assist to allocate)
+
+- `cargo update` (latest-versions rule), including rustls 0.23.46 to 0.23.48, hyper 1.13.0, instant-acme 0.8.6; dev-dependency ConfigurAnt 0.6.3 to 0.8.14. Tests only: rustls 0.23.48 deprecates `ring::default_provider` (no post-quantum key exchange), so the TLS test clients take the provider from `ClientConfig::builder()`. The production TLS provider is unchanged (`ring`, no post-quantum). ConfigurAnt 0.8.14 leaves unset `acme`/`tls` tables absent; one test and the docs say so. No behaviour change in `src`.
+
 ## [0.5.1] - 2026-12-05 (allocated by pm-assist; dependency)
 
 - HTTPAnt dependency `~0.9.3` to `~0.9.4`; no source change. HTTPAnt 0.9.4's notes: a panicking handler answers 500, the `warp` adapter drops the connection on a panicked body stream, `salvo_core` 1.2.2 or newer, new `Server::on_event`. webservant has no test of the panic behaviour and does not call `on_event`.

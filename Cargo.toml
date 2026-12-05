@@ -28,7 +28,7 @@ tokio-util = { version = "0.7.20", features = ["io"] }
 x509-parser = "0.18"
 
 [dev-dependencies]
-configurant = "0.6.3"
+configurant = "0.8.14"
 httpant = { version = "~0.9.4", features = ["https", "tls"] }
 rcgen = "0.14.10"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
