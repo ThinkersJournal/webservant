@@ -1,8 +1,9 @@
 # Changelog
 
-## [Unreleased] (dependencies; version for pm-assist to allocate)
+## [Unreleased] (`--config`, dependencies; version for pm-assist to allocate)
 
-- `cargo update` (latest-versions rule), including rustls 0.23.46 to 0.23.48, hyper 1.13.0, instant-acme 0.8.6; dev-dependency ConfigurAnt 0.6.3 to 0.8.14. Tests only: rustls 0.23.48 deprecates `ring::default_provider` (no post-quantum key exchange), so the TLS test clients take the provider from `ClientConfig::builder()`. The production TLS provider is unchanged (`ring`, no post-quantum). ConfigurAnt 0.8.14 leaves unset `acme`/`tls` tables absent; one test and the docs say so. No behaviour change in `src`.
+- `webservant serve --config FILE` and `check --config FILE`: the whole site from a TOML file of `Settings`; not combinable with other site options; relative paths are from the working directory. New dependency `toml` 1.2.3 (was a dev-dependency). No environment or flag layering yet.
+- `cargo update` (latest-versions rule), including rustls 0.23.46 to 0.23.48, hyper 1.13.0, instant-acme 0.8.6; dev-dependency ConfigurAnt 0.6.3 to 0.8.14. Tests only: rustls 0.23.48 deprecates `ring::default_provider` (no post-quantum key exchange), so the TLS test clients take the provider from `ClientConfig::builder()`. The production TLS provider is unchanged (`ring`, no post-quantum). ConfigurAnt 0.8.14 leaves unset `acme`/`tls` tables absent; one test and the docs say so. The update itself changes no behaviour.
 
 ## [0.5.1] - 2026-12-05 (allocated by pm-assist; dependency)
 

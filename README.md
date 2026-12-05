@@ -59,6 +59,20 @@ standard names of the mechanisms; skip them until you need them.
 - **Will it work here?** `webservant check --name example.org --acme you@example.org --files ./public` (or `Site::check_reachable()`) does one real
   issuance against Let's Encrypt **staging** with a throwaway store, keeps nothing, and tells you which step failed (for example that the certificate
   authority could not reach port 80 on this machine). Run it before the real thing.
+- **A config file.** `webservant serve --config site.toml` (or `check`) takes the whole site from a TOML file of `Settings`, with no other site option beside it.
+  A misspelled key is refused by name. Relative paths are relative to the directory you run it from.
+
+  ```toml
+  # site.toml
+  name = "localhost"
+  files = "./public"
+  bind = "127.0.0.1:8080"
+  ```
+
+  ```sh
+  webservant serve --config site.toml
+  ```
+
 - **Configuration as data.** `Settings` (serde; a misspelled key is an error that names it) and `Site::from_settings` build the same site as the
   builder and the command line, so a settings system or a file in any serde format can drive it with no code. `configurant.toml` is the schema that lets
   [ConfigurAnt](https://crates.io/crates/configurant) fill it (layering, required keys and ranges are checked there; tested with ConfigurAnt 0.8.14).
