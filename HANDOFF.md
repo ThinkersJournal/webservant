@@ -9,7 +9,7 @@ Current state only; history is in git. Rewritten 2026-12-04 by the lane. Worktre
 WAIT: PR-window-opens | check: git ls-remote --heads origin lane/webservant-2026-12-05 | wake: 2026-12-06T00:00:00Z
 
 1. From 2026-12-06T00:00Z (or if pm-assist releases an extra PR): open the PR, `[READY]` to pm-assist cc pm-ants. Propose 0.5.2; CHANGELOG entry is `[Unreleased]`.
-2. NOW, same branch: CONSUMER-CONTRACT C7 gap, a canary test over the ACME paths (fake CA, tests/acme_fake.rs): no private key material in events, errors, `Debug` or status. Row 8 is done (no ConfigurAnt runtime dependency, DESIGN C10); row 7 blocked. On start, run `lane-restart waits --role webservant` and arm the wake.
+2. C7 canary done on the branch (found and fixed: damaged account file quoted in its error). Passed on it: fmt, clippy default and all features, tests with Pebble required (not rerun: doc, deny, five adapters). Row 7 blocked. On start, run `lane-restart waits --role webservant` and arm the wake.
 
 ## Blocked on CireSnave (nothing to arm)
 - Elevated session or Developer Mode: Windows file-symlink escape test (NewItemSymbolicLinkElevationRequired); runs in Linux CI meanwhile.
