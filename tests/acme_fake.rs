@@ -17,6 +17,9 @@ struct FakeCa {
     calls: Arc<AtomicUsize>,
     fail_next: Arc<Mutex<bool>>,
     issued_pems: Arc<Mutex<Vec<String>>>,
+    issued_keys: Arc<Mutex<Vec<String>>>,
+    /// Hand out a key that does not belong to the certificate, once.
+    wrong_key_next: Arc<Mutex<bool>>,
     lifetime_days: i64,
     age_days: i64,
 }
@@ -52,9 +55,14 @@ impl AcmeClient for FakeCa {
             let key = rcgen::KeyPair::generate().unwrap();
             let cert = params.self_signed(&key).unwrap();
             self.issued_pems.lock().unwrap().push(cert.pem());
+            let mut key_pem = key.serialize_pem();
+            if std::mem::take(&mut *self.wrong_key_next.lock().unwrap()) {
+                key_pem = rcgen::KeyPair::generate().unwrap().serialize_pem();
+            }
+            self.issued_keys.lock().unwrap().push(key_pem.clone());
             Ok(Issued {
                 chain_pem: cert.pem(),
-                key_pem: key.serialize_pem(),
+                key_pem,
             })
         })
     }
@@ -682,4 +690,164 @@ async fn on_unix_the_store_directory_is_mode_0700() {
         fs::metadata(&f.store).unwrap().permissions().mode() & 0o777,
         0o700
     );
+}
+
+// ---- the canary: no private key material in anything a person or a log sees (CONSUMER-CONTRACT C7) ----
+
+/// Forms a PEM key could be printed in: each base64 line as text, and its private scalar as `Debug` prints a byte slice. (Not the tail of the DER:
+/// that is the public point, which the certificate carries too.)
+fn key_traces(key_pem: &str) -> Vec<String> {
+    let mut out: Vec<String> = key_pem
+        .lines()
+        .filter(|l| !l.starts_with("-----") && l.len() >= 16)
+        .map(str::to_owned)
+        .collect();
+    let der = x509_parser::pem::Pem::iter_from_buffer(key_pem.as_bytes())
+        .next()
+        .unwrap()
+        .unwrap()
+        .contents;
+    // SEC1 `ECPrivateKey`: version 1, then the scalar as an OCTET STRING.
+    let at = der
+        .windows(4)
+        .position(|w| w == [2, 1, 1, 4])
+        .expect("an EC private key");
+    let scalar = format!("{:?}", &der[at + 5..at + 17]);
+    out.push(scalar.trim_matches(['[', ']']).to_owned());
+    out.push("PRIVATE KEY".to_owned());
+    out
+}
+
+fn leaks(seen: &str, keys: &[String]) -> Option<String> {
+    keys.iter()
+        .flat_map(|k| key_traces(k))
+        .find(|t| seen.contains(t.as_str()))
+}
+
+#[tokio::test]
+async fn no_private_key_in_events_errors_debug_or_status() {
+    let _gate = GATE.lock().await;
+    let f = fixture();
+    let ca = FakeCa::new();
+    let seen: Arc<Mutex<String>> = Arc::default();
+    let note = |s: String| {
+        let mut all = seen.lock().unwrap();
+        all.push_str(&s);
+        all.push('\n');
+    };
+    let build = |ca: FakeCa| {
+        let (acme_sink, tls_sink) = (Arc::clone(&seen), Arc::clone(&seen));
+        Site::new("localhost")
+            .files(&f.root)
+            .bind("127.0.0.1:0")
+            .http_bind("127.0.0.1:0")
+            .on_tls_event(move |e| {
+                tls_sink.lock().unwrap().push_str(&format!(
+                    "{e:?}
+"
+                ))
+            })
+            .acme(
+                Acme::new("me@example.test")
+                    .store(&f.store)
+                    .client(ca)
+                    .on_event(move |e| {
+                        acme_sink.lock().unwrap().push_str(&format!(
+                            "{e:?}
+"
+                        ))
+                    })
+                    .check_every(Duration::from_secs(3600)),
+            )
+    };
+
+    // Issue, renew, fail, be handed an unusable key.
+    let site = build(ca.clone());
+    note(format!("{site:?}"));
+    let running = site.start().await.unwrap();
+    let certs = running.certificates().unwrap();
+    certs.renew_now().await.unwrap();
+    assert!(server_accepts(running.addr(), Some("localhost")).await);
+    assert!(!server_accepts(running.addr(), Some("other.test")).await);
+    *ca.fail_next.lock().unwrap() = true;
+    let e = certs.renew_now().await.unwrap_err();
+    note(format!("{e} {e:?}"));
+    *ca.wrong_key_next.lock().unwrap() = true;
+    let e = certs.renew_now().await.unwrap_err();
+    note(format!("{e} {e:?}"));
+    let served = running.served_certificate("localhost").await.unwrap();
+    note(format!("{served:?} {:?} {running:?}", certs.status()));
+    running.shutdown().await.unwrap();
+
+    // Load from the store, then a start that cannot save the new key.
+    build(ca.clone())
+        .start()
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    let cert_dir = fs::read_dir(f.store.join("certs"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    fs::remove_file(cert_dir.join("key.pem")).unwrap();
+    fs::create_dir(cert_dir.join("key.pem")).unwrap();
+    let e = build(ca.clone()).start().await.unwrap_err();
+    note(format!("{e} {e:?}"));
+
+    let r = build(ca.clone()).check_reachable().await.unwrap();
+    note(format!("{r:?}"));
+
+    let keys = ca.issued_keys.lock().unwrap().clone();
+    let seen = seen.lock().unwrap().clone();
+    // The controls: every kind of output was collected, and the search does find a key that is there.
+    for expected in [
+        "Issued",
+        "Loaded",
+        "HandshakeRefused",
+        "fake CA is down",
+        "unusable",
+        "cannot write",
+    ] {
+        assert!(
+            seen.contains(expected),
+            "`{expected}` not collected: {seen}"
+        );
+    }
+    assert!(keys.len() >= 4);
+    assert!(leaks(&format!("{seen}{}", keys[0]), &keys).is_some());
+    assert_eq!(leaks(&seen, &keys), None, "key material in: {seen}");
+}
+
+/// A damaged account file holds the account's private key: the error must not quote it.
+#[tokio::test]
+async fn a_damaged_account_file_is_not_quoted_in_the_error() {
+    let f = fixture();
+    let directory = "https://ca.invalid/dir";
+    let accounts = f.store.join("accounts");
+    fs::create_dir_all(&accounts).unwrap();
+    // A JSON string where an object belongs: a parser's message would repeat the string.
+    fs::write(
+        accounts.join("https___ca_invalid_dir.json"),
+        "\"CANARY-ACCOUNT-KEY\"",
+    )
+    .unwrap();
+    let e = Site::new("localhost")
+        .files(&f.root)
+        .bind("127.0.0.1:0")
+        .http_bind("127.0.0.1:0")
+        .acme(
+            Acme::new("me@example.test")
+                .store(&f.store)
+                .directory(directory),
+        )
+        .start()
+        .await
+        .unwrap_err();
+    let text = format!("{e} {e:?}");
+    assert!(text.contains("account file is damaged"), "{text}");
+    assert!(!text.contains("CANARY"), "{text}");
 }

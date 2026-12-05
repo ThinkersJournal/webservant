@@ -2,6 +2,7 @@
 
 ## [Unreleased] (`--config`, dependencies; version for pm-assist to allocate)
 
+- Fix: the error for a damaged stored account file repeated the parser's message, which can quote the file (it holds the account's private key). It now gives only line and column. Added a canary test: no issued private key in ACME events, errors, `Debug`, status or reachability (fake CA).
 - `webservant serve --config FILE` and `check --config FILE`: the whole site from a TOML file of `Settings`; not combinable with other site options; relative paths are from the working directory. New dependency `toml` 1.2.3 (was a dev-dependency). The binary reads no environment variables.
 - `configurant.toml` declares `env` (`WEBSERVANT_*`, one per single-valued setting) and `flag` names and an `env_prefix`, so a program loading through ConfigurAnt gets default < file < environment < flags; a misspelled `WEBSERVANT_*` variable is refused. `proxy` is file only; `adapter` and `acme.also_names` have no flag. Tested with ConfigurAnt 0.8.14 (library calls, not a real process environment).
 - Packaging: `configurant.toml` was missing from the published crate (`include`), though the docs called it shipped; it is included now.
