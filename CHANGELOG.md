@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] (dependencies; version for pm-assist to allocate)
+## [0.5.3] - 2026-12-05 (allocated by pm-assist; dependency fix; not breaking)
 
 - Dev-dependency ConfigurAnt 0.8.14 to 0.8.15. Not breaking.
 - HTTPAnt dependency `~0.9.4` to `~0.9.6`; no source change. With the poem feature, a response body stream that errors part way is ended as a complete response (HTTPAnt <= 0.9.5; fixed in HTTPAnt 0.9.6). This is from HTTPAnt; webservant has no test of it.
