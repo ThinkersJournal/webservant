@@ -485,9 +485,9 @@ dependencies = [
 
 [[package]]
 name = "configurant"
-version = "0.8.14"
+version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d4f1fd361f2574848a4deef7da0bb64136c3d2f088e62bd34b74ecdca28c0dc"
+checksum = "5869e328d9ba81cda339287dce77c3f91b9a4402ba6317dbc9c42638b596c3cb"
 dependencies = [
  "clap",
  "redactant",

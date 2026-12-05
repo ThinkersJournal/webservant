@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased] (dev-dependency; version for pm-assist to allocate)
+
+- Dev-dependency ConfigurAnt 0.8.14 to 0.8.15. Not breaking.
+
 ## [0.5.2] - 2026-12-05 (allocated by pm-assist; security fix; not breaking)
 
 - **Security fix.** In 0.4.4, 0.4.12, 0.4.13 and 0.4.16, the error for a damaged stored ACME account file could repeat text from the file, including the account's private key. It happened only with some kinds of damage (a string where another type is expected, such as a double-encoded file); truncated or syntactically broken files quoted nothing, and invalid base64 showed one symbol. The text reaches whoever reads the program's error output or logs; no HTTP response path was found. **Rotate the ACME account key if a damaged account file's error was ever logged** (delete the account file named in the error; a new account is created; this does not deactivate the old account at the authority). The error now gives only line and column. Also added a canary test: no issued certificate private key in ACME events, errors, `Debug`, status or reachability (fake CA).
