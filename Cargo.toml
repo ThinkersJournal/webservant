@@ -1,6 +1,6 @@
 [package]
 name = "webservant"
-version = "0.5.3"
+version = "0.5.4"
 edition = "2024"
 description = "A web server program and library: static files, a reverse proxy and automatic HTTPS certificates (ACME), on the Rust web library you choose (built on HTTPAnt)"
 license = "MIT OR Apache-2.0"
@@ -29,7 +29,7 @@ toml = "1.2.3"
 x509-parser = "0.18"
 
 [dev-dependencies]
-configurant = "0.8.15"
+configurant = "0.9.0"
 httpant = { version = "~0.9.6", features = ["https", "tls"] }
 rcgen = "0.14.10"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
