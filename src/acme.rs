@@ -24,7 +24,7 @@ pub const LETS_ENCRYPT_PRODUCTION: &str = "https://acme-v02.api.letsencrypt.org/
 pub const LETS_ENCRYPT_STAGING: &str = "https://acme-staging-v02.api.letsencrypt.org/directory";
 
 /// Which challenge to answer. Only HTTP-01 exists in this version: it needs port 80 reachable from the internet. (TLS-ALPN-01 and DNS-01 are
-/// deliberately not offered; see `docs/PATENT-SWEEP.md` for what must happen before they are.)
+/// deliberately not offered in this version.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ChallengeKind {

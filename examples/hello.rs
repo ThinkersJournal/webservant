@@ -14,12 +14,8 @@ async fn main() -> webservant::Result<()> {
         .bind("127.0.0.1:0")
         .start()
         .await?;
-    let text = Client::new()
-        .get(format!("{}hello.txt", site.url()))
-        .send()
-        .await?
-        .text()
-        .await?;
+    let url = format!("{}hello.txt", site.url());
+    let text = Client::new().get(url).send().await?.text().await?;
     assert_eq!(text, "hello");
     site.shutdown().await
 }

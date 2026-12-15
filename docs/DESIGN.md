@@ -192,5 +192,4 @@ Each has a recommendation; those that block row 1 are marked. None is for CireSn
   may be Windows; it costs an ACL implementation and a Windows CI job, which HTTPAnt already runs.
 - **D8 (blocks row 1).** *What does the first slice contain?* I recommend: the crate with the ten-line hello world serving **static files over plain HTTP and over TLS
   from a certificate file pair** (no ACME yet), so the consumer contract's shape, settings and the fresh-eyes README are proven before the ACME risk is taken on. ACME is slice 2.
-- **D9.** *Patent sweep.* `PATENT-SWEEP.md` exists as a stub; the techniques here (automatic certificate issuance and renewal, ACME TLS-ALPN-01 on a shared
-  listener, reverse proxy header rewriting) are old and heavily published, but I will sweep before the first release with functionality, as the rule requires.
+- **D9.** *Patent sweep.* Done before the first release; the record is kept privately, not in this repository. Re-sweep before TLS-ALPN-01, DNS-01, on-demand issuance or WebSocket ships.
