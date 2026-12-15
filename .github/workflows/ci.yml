@@ -75,6 +75,24 @@ jobs:
       - name: cargo test --features ${{ matrix.feature }} --test adapters
         run: cargo test --locked --features ${{ matrix.feature }} --test adapters
 
+  msrv:
+    name: Minimum Rust version (rust-version in Cargo.toml)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the declared minimum Rust
+        run: rustup toolchain install 1.89 --profile minimal && rustup default 1.89
+      - name: cargo check --locked on the minimum
+        run: cargo check --locked
+
+  package:
+    name: The package builds from its tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: cargo publish --dry-run --locked
+        run: cargo publish --dry-run --locked
+
   deny:
     name: cargo deny (advisories, licences, bans, sources)
     runs-on: ubuntu-latest

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased] (PM/pm-assist allocates the number; not breaking)
+
+- `rust-version = "1.89"` (measured: 1.89 builds, 1.88 is refused by `httpant` 0.9.6), kept by a new `msrv` CI job; a `package` CI job runs `cargo publish --dry-run --locked`.
+- Hub card `easyants-card.toml` for the EasyAnts page, with `tests/card.rs` keeping its line range on `examples/hello.rs`; `examples/hello.rs` is shorter (same behaviour). ROADMAP gate table.
+- Docs: the patent record moved out of this repository; no behaviour change.
+
 ## [0.5.4] - 2026-12-06 (allocated by pm-assist; dev-dependency; not breaking)
 
 - Dev-dependency ConfigurAnt 0.8.15 to 0.9.0; `configurant.toml` is unchanged and the ConfigurAnt tests pass with it. Lockfile updates. Not breaking.

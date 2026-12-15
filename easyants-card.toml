@@ -1,0 +1,10 @@
+# The EasyAnts hub card (easyants docs/CARD-FORMAT.md). The hub reads this file and the example from this repository on every build; nothing here is
+# retyped there. The hub registry entry gets `repo` and `card = "required"` only when pm-ants flips it.
+name = "WebServAnt"
+sentence = "Serve a folder of files as a website, with a reverse proxy and automatic HTTPS, on the Rust web library you choose."
+status = "ready"
+install_url = "https://crates.io/crates/webservant"
+install_snippet = "cargo add webservant"
+docs = "https://github.com/ThinkersJournal/webservant"
+example_path = "examples/hello.rs"
+example_lines = [12, 20]
