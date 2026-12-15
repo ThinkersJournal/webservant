@@ -4,6 +4,7 @@
 
 - `rust-version = "1.89"` (measured: 1.89 builds, 1.88 is refused by `httpant` 0.9.6), kept by a new `msrv` CI job; a `package` CI job runs `cargo publish --dry-run --locked`.
 - Hub card `easyants-card.toml` for the EasyAnts page, with `tests/card.rs` keeping its line range on `examples/hello.rs`; `examples/hello.rs` is shorter (same behaviour). ROADMAP gate table.
+- `serde_json` 1.0.154 to 1.0.157 (clears three RustSec advisories flagged by `cargo deny`).
 - Docs: the patent record moved out of this repository; no behaviour change.
 
 ## [0.5.4] - 2026-12-06 (allocated by pm-assist; dev-dependency; not breaking)
