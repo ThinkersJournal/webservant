@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] (PM/pm-assist allocates the number; not breaking)
+## [0.5.5] - 2026-12-15 (allocated by pm-assist; not breaking)
 
 - `rust-version = "1.89"` (measured: 1.89 builds, 1.88 is refused by `httpant` 0.9.6), kept by a new `msrv` CI job; a `package` CI job runs `cargo publish --dry-run --locked`.
 - Hub card `easyants-card.toml` for the EasyAnts page, with `tests/card.rs` keeping its line range on `examples/hello.rs`; `examples/hello.rs` is shorter (same behaviour). ROADMAP gate table.
