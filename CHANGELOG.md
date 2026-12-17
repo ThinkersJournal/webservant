@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (version to be allocated by pm-assist; BREAKING: rust-version 1.89 to 1.95)
+## [0.6.0] - 2026-12-17 (allocated by pm-assist; **Breaking**: rust-version 1.89 to 1.95)
 
 - SecretAnt backend (ROADMAP row 7): `Acme::secret_store(path, SecretUnlock)`, settings `acme.secret_store` / `acme.secret_store_os`, flags `--secret-store FILE` and `--secret-store-os`. The account key and the certificate's private key go into a SecretAnt store (made beforehand with `secretant`); no key file is written to the store directory. The certificate chain and names are public and stay there. The passphrase comes from `WEBSERVANT_SECRET_PASSPHRASE`. The store is opened for each read and write, because a second open handle sees the file as of its open; a write that finds the file changed reopens and repeats, up to four times. Without these options nothing changes.
 - **Breaking (pre-1.0 notice): `rust-version` 1.89 to 1.95**, SecretAnt's minimum; the `msrv` CI job follows. New dependency `secretant` 0.2.18.
