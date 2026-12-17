@@ -13,3 +13,5 @@ Run 2 survivors, by name, all in the file-backed `Store::load_account` (`src/acm
 Run 1 survivors now caught by run 2: `SecretUnlock` Debug (new test asserts the text), `Store::load_account` and `save_account` with the secret store (new test), `ensure_private` and `account_file` (caught by `tests/acme_fake.rs`).
 
 Not mutated: anything outside `src/acme.rs`; `src/settings.rs` and `src/main.rs` flag handling; `--secret-store-os`.
+
+Run 4 (the open-at-start code, `Store::check_secrets` and its call in `src/lib.rs`; pattern `check_secrets|run|serve`, test set `--lib`, `tests/secret_store.rs`, `tests/acme_fake.rs`): 8 mutants, 3 caught, 2 unviable, 3 missed. None of the misses is `check_secrets`. The survivors, by name: `Site::server` replaced with `Ok(Default::default())` (`src/lib.rs:267`), `Site::serve` replaced with `Ok(())` (`src/lib.rs:512`), and `!=` replaced with `==` in `InstantAcme::run` (`src/acme.rs:697`). The broad pattern pulled these in; the test set did not include the tests that serve a site. They are not covered by this run and are not claimed as caught.
