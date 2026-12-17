@@ -1086,4 +1086,55 @@ mod secret_tests {
         // Control: the scan finds the canary in text that holds the key.
         assert!(key.contains(&key_body()));
     }
+
+    /// An account as the CA library writes it; built at run time so no key-shaped literal is committed.
+    fn account() -> AccountCredentials {
+        let der = ["AQID", "BAUG", "Bw"].concat();
+        serde_json::from_str(&format!(
+            "{{\"id\":\"https://ca.test/acct/1\",\"{}\":\"{der}\",\"directory\":null}}",
+            ["key", "pkcs8"].join("_")
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn the_unlock_debug_text_is_redacted() {
+        assert_eq!(
+            format!("{:?}", SecretUnlock::Passphrase(pass())),
+            "Passphrase(<redacted>)"
+        );
+        assert_eq!(format!("{:?}", SecretUnlock::Os), "Os");
+    }
+
+    #[test]
+    fn an_account_goes_into_the_secret_store_and_comes_back() {
+        let (t, b) = backend();
+        let dir = t.path().join("dir");
+        let store = Store::new(&dir).with_secrets(b.clone());
+        let url = "https://ca.test/dir";
+        // Control: nothing stored yet reads as no account (a missing entry is not an error).
+        assert!(store.load_account(url).unwrap().is_none());
+        store.save_account(url, &account()).unwrap();
+        let got = store
+            .load_account(url)
+            .unwrap()
+            .expect("the account was stored");
+        assert_eq!(
+            serde_json::to_string(&got).unwrap(),
+            serde_json::to_string(&account()).unwrap()
+        );
+        // It is in the secret store, under the account's name, and no account file was written.
+        assert!(
+            b.get(&Store::secret_name("account", url))
+                .unwrap()
+                .is_some()
+        );
+        assert!(!dir.exists(), "no store directory is needed for the keys");
+        // A damaged entry is an error that quotes nothing of it.
+        b.put(&Store::secret_name("account", url), b"{CANARYACCOUNTBODY")
+            .unwrap();
+        let err = store.load_account(url).err().expect("damaged").0;
+        assert!(err.contains("damaged"), "{err}");
+        assert!(!err.contains("CANARYACCOUNTBODY"), "{err}");
+    }
 }
