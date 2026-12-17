@@ -1137,4 +1137,19 @@ mod secret_tests {
         assert!(err.contains("damaged"), "{err}");
         assert!(!err.contains("CANARYACCOUNTBODY"), "{err}");
     }
+
+    #[test]
+    fn a_file_backed_account_is_none_when_missing_and_an_error_when_unreadable() {
+        let t = tempfile::tempdir().unwrap();
+        let store = Store::new(t.path().join("dir"));
+        let url = "https://ca.test/dir";
+        assert!(
+            store.load_account(url).unwrap().is_none(),
+            "missing is not an error"
+        );
+        // The account's path is a directory: reading it fails for a reason other than "not found".
+        std::fs::create_dir_all(store.account_file(url)).unwrap();
+        let err = store.load_account(url).err().expect("unreadable").0;
+        assert!(err.contains("cannot read the stored account"), "{err}");
+    }
 }
