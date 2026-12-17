@@ -20,7 +20,7 @@ run in CI, and a fresh-eyes trial of the published package that reaches a workin
 | 6 | Fresh-eyes trial, hub card, first-release gate table | **QUICKSTART written (0.4.2); trial: see `docs/FRESH-EYES-TRIAL.md`; hub card and gate table below (pm-ants [TASK] 2026-12-15)** | `docs/QUICKSTART.md`; the trial covers Part 1 and reading Part 2 (it cannot run the staging check without a domain). Same method as HTTPAnt's trial. The hub registry entry is pm-ants's to flip. |
 | 8 | Settings as data for ConfigurAnt (contract C10) | **done (0.3.1, #7); tried with ConfigurAnt 0.6.3 in 0.3.3 (file layer)** | `Settings` + `Site::from_settings`, CLI goes through it; `configurant.toml` schema. `--config FILE` built (TOML, no layering). Environment and flag names are in the schema for programs that load through ConfigurAnt; the binary does not (no ConfigurAnt runtime dependency, DESIGN C10). |
 | 9 | `check_reachable()` / `webservant check` (contract C2) | **done (0.3.2)** | One real issuance, throwaway store, staging forced over production; fake CA and Pebble (success and a real failed validation). Run against Let's Encrypt staging once, 2026-11-09, by an AI agent (the PM's session), not a person (passed). |
-| 7 | SecretAnt backend for the account and certificate keys | blocked on SecretAnt's interface | Until then, files with restricted permissions. |
+| 7 | SecretAnt backend for the account and certificate keys | **built (unreleased), on SecretAnt 0.2.18 `FileStore`** | `Acme::secret_store`, `--secret-store`. Tests: retry on a changed file, bounded; planted-canary check that no key or passphrase shows in an error or `Debug`; issue, restart, reuse against a fake CA. Not run: OS wrap (`--secret-store-os`) on any platform, a real CA with it, `secretant` CLI and the service using one store at once. |
 
 
 ## First-release gate (EXPECTATIONS 6.24; same items as HTTPAnt's table)
@@ -39,6 +39,35 @@ State read at `origin/main` `6ea9bc1` plus this branch. "Done" claims only what 
 | G8 | Hub card ready | **card written; registry entry not flipped** | `easyants-card.toml` (status `ready`, `cargo add webservant`, `examples/hello.rs` lines 12 to 20). The registry entry (`repo`, `card = "required"`) is pm-ants's to change |
 
 **Open before the card is true to "ready":** G4's person-run Part 2 and a production issuance (board 455 and the host decisions below). The card says `ready` on the strength of the staging runs; pm-ants decides whether that is enough.
+
+## G4 staging run with a real domain: exact steps (pm-ants [TASK] 2026-12-15, PM ruling B)
+
+Purpose: the registry flip waits on a real-domain run of QUICKSTART Part 2 against Let's Encrypt **staging**, by a person. Nothing here touches the real service, so it cannot use up production limits.
+
+**CireSnave supplies (about 30 minutes of his time, plus DNS spread):**
+1. A domain or subdomain he controls, with DNS he can edit (here `HOST`, e.g. `ws-test.example.org`).
+2. A Linux server with its own public IPv4 address that he can SSH into (Debian or Ubuntu; a small rented VPS), ports 80 and 443 open in the host's firewall panel and in `ufw` if active.
+3. An email address he can read (`ME`).
+4. A phone on mobile data (not home wifi) for the outside-network check.
+
+**Commands (QUICKSTART Part 2 is the full text; this is the staging-only path):**
+1. DNS: add an A record `HOST` to the server's IPv4; no AAAA. Check: `nslookup HOST` shows that address; `nslookup -type=AAAA HOST` shows none.
+2. On the server: `sudo apt install build-essential curl libcap2-bin`, then rustup (press `1`), new terminal.
+3. `cargo install webservant`, then `sudo cp "$(which webservant)" /usr/local/bin/webservant`, `sudo setcap 'cap_net_bind_service=+ep' /usr/local/bin/webservant`, `cargo uninstall webservant`; `mkdir public; echo "<h1>My real site</h1>" > public/index.html`.
+4. Port 80 check: `webservant serve --files ./public --bind 0.0.0.0:80`; on the phone (mobile data) open `http://HOST/` typed with `http://`. Ctrl-C afterwards.
+5. `webservant check --name HOST --acme ME --files ./public`
+6. Staging serve: `webservant serve --files ./public --name HOST --acme ME --staging --acme-store ~/ws-staging-store`, then `curl -k -sS -o /dev/null -w '%{http_code} %{ssl_verify_result}\n' https://HOST/` from the phone or another machine (`-k` because staging certificates are not trusted by browsers; a browser warning naming "(STAGING)" as the issuer is the expected padlock result). Ctrl-C.
+7. Optional, the systemd path: Part 2 step 8's unit with `--staging` added to `ExecStart=`, `sudo systemctl enable --now webservant`, reboot the server, then repeat the `curl` in step 6. This is the only way the reboot claim gets tested.
+
+**Pass criteria (each read from output, not assumed):**
+- Step 1: the A lookup returns the server address and the AAAA lookup returns none.
+- Step 4: the phone shows "My real site".
+- Step 5: the single line `OK: https://acme-staging-v02.api.letsencrypt.org/directory issued a certificate for HOST. Nothing was kept.` and exit status 0 (`echo $?`).
+- Step 6: the `serving https://0.0.0.0:443/  (Ctrl-C to stop)` line; `curl -k` returns `200`; the certificate's issuer line (`openssl s_client -connect HOST:443 -servername HOST </dev/null 2>/dev/null | openssl x509 -noout -issuer`) names Let's Encrypt staging; `http://HOST/` answers a redirect to `https://`.
+- Step 7 (if run): `systemctl status webservant` says `active (running)` before and after the reboot, and the `curl` returns `200` after it.
+- Every step where the page was wrong, unclear or needed a guess is written into `docs/FRESH-EYES-TRIAL.md` as a new run by a person, with the exact message, and fixed in the next PR window.
+
+**What this does not cover (stay open):** production issuance (needs a decision from CireSnave, board 455), failed renewal on a real CA. Passing this closes only G4's "no person has followed Part 2", and the page's claims "by an AI agent" must be reworded to say what the person ran.
 
 ## Not in v1
 

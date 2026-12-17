@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: webservant serve --files DIR [--name HOST] [--bind ADDR] [--cert CERT.pem --key KEY.pem] [--dotfiles] [--max-body BYTES]\n\
-automatic HTTPS: webservant serve --files DIR --name HOST --acme you@example.org [--staging] [--also-name HOST] [--acme-store DIR] [--http-bind ADDR] [--acme-directory URL] [--acme-ca-root PEMFILE] [--renew-check-every SECS]\n\
+automatic HTTPS: webservant serve --files DIR --name HOST --acme you@example.org [--staging] [--also-name HOST] [--acme-store DIR] [--secret-store FILE [--secret-store-os]] [--http-bind ADDR] [--acme-directory URL] [--acme-ca-root PEMFILE] [--renew-check-every SECS]\n\
 forward a path to an app: webservant serve --files DIR --proxy /api=http://127.0.0.1:3000   (--proxy may repeat; --files is then optional)\n\
 will automatic HTTPS work here? (one staging issuance, nothing kept): webservant check --name HOST --acme you@example.org --files DIR\n\
 example: webservant serve --files ./public\n\
@@ -12,7 +12,7 @@ from a TOML file instead of flags: webservant serve --config site.toml   (also `
 this serves ./public at http://127.0.0.1:8080/ until Ctrl-C";
 
 /// Every option the command line knows, for "did you mean".
-const OPTIONS: [&str; 21] = [
+const OPTIONS: [&str; 23] = [
     "--config",
     "--name",
     "--files",
@@ -25,6 +25,8 @@ const OPTIONS: [&str; 21] = [
     "--acme",
     "--staging",
     "--acme-store",
+    "--secret-store",
+    "--secret-store-os",
     "--acme-directory",
     "--acme-ca-root",
     "--http-bind",
@@ -101,6 +103,7 @@ fn settings_from_args_with(args: Vec<String>, read: Read) -> Result<webservant::
     let (mut acme, mut staging, mut store, mut http_bind, mut also) =
         (None, false, None, None, Vec::new());
     let mut check_every: Option<u64> = None;
+    let (mut secret_store, mut secret_os): (Option<String>, bool) = (None, false);
     let (mut config, mut other_flags): (Option<String>, bool) = (None, false);
     while let Some(flag) = it.next() {
         other_flags |= flag != "--config";
@@ -143,6 +146,8 @@ fn settings_from_args_with(args: Vec<String>, read: Read) -> Result<webservant::
             "--acme-directory" => directory = Some(value("--acme-directory")?),
             "--acme-ca-root" => ca_root = Some(value("--acme-ca-root")?),
             "--acme-store" => store = Some(value("--acme-store")?),
+            "--secret-store" => secret_store = Some(value("--secret-store")?),
+            "--secret-store-os" => secret_os = true,
             "--http-bind" => http_bind = Some(value("--http-bind")?),
             "--also-name" => also.push(value("--also-name")?),
             "--renew-check-every" => {
@@ -172,6 +177,8 @@ fn settings_from_args_with(args: Vec<String>, read: Read) -> Result<webservant::
     if acme.is_none()
         && (staging
             || store.is_some()
+            || secret_store.is_some()
+            || secret_os
             || !also.is_empty()
             || directory.is_some()
             || ca_root.is_some()
@@ -205,6 +212,8 @@ fn settings_from_args_with(args: Vec<String>, read: Read) -> Result<webservant::
             directory,
             ca_root_pem_file: ca_root.map(Into::into),
             store: store.map(Into::into),
+            secret_store: secret_store.map(Into::into),
+            secret_store_os: secret_os,
             also_names: also,
             check_every_secs: check_every,
         }),

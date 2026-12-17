@@ -112,6 +112,20 @@ type = "path"
 description = "where the account and certificates (private keys) are kept"
 
 [[value]]
+key = "acme.secret_store"
+env = "WEBSERVANT_ACME_SECRET_STORE"
+flag = "--secret-store"
+type = "path"
+description = "a SecretAnt store file (made with secretant) that holds the account key and the certificate's private key; opened with the passphrase in WEBSERVANT_SECRET_PASSPHRASE or, with secret_store_os, the operating system"
+
+[[value]]
+key = "acme.secret_store_os"
+env = "WEBSERVANT_ACME_SECRET_STORE_OS"
+flag = "--secret-store-os"
+type = "bool"
+description = "open the SecretAnt store with the operating system's wrap (same user, same machine) instead of a passphrase"
+
+[[value]]
 key = "acme.also_names"
 env = "WEBSERVANT_ACME_ALSO_NAMES"
 type = "list"

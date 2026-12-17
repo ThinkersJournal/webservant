@@ -62,6 +62,11 @@ pub struct AcmeSettings {
     pub ca_root_pem_file: Option<PathBuf>,
     /// Where the account and certificates (private keys) are kept.
     pub store: Option<PathBuf>,
+    /// A SecretAnt store file that holds the account key and the certificate's private key (it must already exist). Opened with the
+    /// passphrase in the environment variable `WEBSERVANT_SECRET_PASSPHRASE`, or with the operating system if `secret_store_os` is true.
+    pub secret_store: Option<PathBuf>,
+    /// Open `secret_store` with the operating system's wrap (same user, same machine) instead of a passphrase.
+    pub secret_store_os: bool,
     /// More names covered by the same certificate.
     pub also_names: Vec<String>,
     /// How often, in seconds, the renewal loop looks at the certificate (default twelve hours).
@@ -180,6 +185,27 @@ impl Site {
             }
             if let Some(d) = &a.store {
                 acme = acme.store(d);
+            }
+            if let Some(p) = &a.secret_store {
+                let unlock = if a.secret_store_os {
+                    crate::SecretUnlock::Os
+                } else {
+                    match std::env::var("WEBSERVANT_SECRET_PASSPHRASE") {
+                        Ok(v) if !v.is_empty() => crate::SecretUnlock::Passphrase(v),
+                        _ => {
+                            return Err(bad(
+                                "acme.secret_store",
+                                "needs the store's passphrase in the environment variable `WEBSERVANT_SECRET_PASSPHRASE`, or `acme.secret_store_os = true`",
+                            ));
+                        }
+                    }
+                };
+                acme = acme.secret_store(p, unlock);
+            } else if a.secret_store_os {
+                return Err(bad(
+                    "acme.secret_store_os",
+                    "is set but `acme.secret_store` is not: name the store file",
+                ));
             }
             for n in &a.also_names {
                 acme = acme.also_name(n);
