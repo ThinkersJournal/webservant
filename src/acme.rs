@@ -265,7 +265,7 @@ impl SecretBackend {
     /// Only SecretAnt's own error text, which never carries a name, a value or file text.
     fn fail(&self, what: &str, e: &secretant::StoreError) -> AcmeError {
         AcmeError(format!(
-            "cannot {what} the secret store `{}`: {e}. It must already exist (create it with `secretant`) and be opened with the right passphrase or OS wrap.",
+            "cannot {what} the secret store `{}`: {e}. The file must already exist (make it with the `secretant` command line) and be opened with its passphrase or the OS wrap.",
             self.path.display()
         ))
     }
@@ -322,6 +322,14 @@ impl Store {
     pub(crate) fn with_secrets(mut self, backend: SecretBackend) -> Self {
         self.secrets = Some(backend);
         self
+    }
+
+    /// Open the secret store once (if there is one), so a wrong passphrase or a missing file is an error at start, not after issuance.
+    pub(crate) fn check_secrets(&self) -> Result<(), AcmeError> {
+        match &self.secrets {
+            Some(s) => s.open().map(drop),
+            None => Ok(()),
+        }
     }
 
     fn secret_name(kind: &str, url: &str) -> String {
