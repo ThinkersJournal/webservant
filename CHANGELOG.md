@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.6] - 2026-12-17 (allocated by pm-assist; CI only; not breaking)
+
+- CI: the `deny` job's cargo-deny action is repinned to the composite action's fixed defaults (`--all-features`, the Docker action's argument order).
+
 ## [0.5.5] - 2026-12-15 (allocated by pm-assist; not breaking)
 
 - `rust-version = "1.89"` (measured: 1.89 builds, 1.88 is refused by `httpant` 0.9.6), kept by a new `msrv` CI job; a `package` CI job runs `cargo publish --dry-run --locked`.
