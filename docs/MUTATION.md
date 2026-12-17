@@ -15,3 +15,5 @@ Run 1 survivors now caught by run 2: `SecretUnlock` Debug (new test asserts the 
 Not mutated: anything outside `src/acme.rs`; `src/settings.rs` and `src/main.rs` flag handling; `--secret-store-os`.
 
 Run 4 (the open-at-start code, `Store::check_secrets` and its call in `src/lib.rs`; pattern `check_secrets|run|serve`, test set `--lib`, `tests/secret_store.rs`, `tests/acme_fake.rs`): 8 mutants, 3 caught, 2 unviable, 3 missed. None of the misses is `check_secrets`. The survivors, by name: `Site::server` replaced with `Ok(Default::default())` (`src/lib.rs:267`), `Site::serve` replaced with `Ok(())` (`src/lib.rs:512`), and `!=` replaced with `==` in `InstantAcme::run` (`src/acme.rs:697`). The broad pattern pulled these in; the test set did not include the tests that serve a site. They are not covered by this run and are not claimed as caught.
+
+How the runs were made: every run (1 to 4) used `cargo mutants --jobs 1`, and `CARGO_TARGET_DIR` was unset, so each run built in its worktree's own `target/` (cargo-mutants copies the tree per mutant). No run used more than one job on a shared target directory, so no result here depends on that.
