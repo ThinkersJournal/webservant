@@ -33,7 +33,7 @@ use httpant::{Request, RunningServer, Server};
 
 pub use acme::{
     AcmeClient, AcmeError, AcmeEvent, CertInfo, CertificateStatus, ChallengeKind, Challenges,
-    Issued,
+    Issued, SecretUnlock,
 };
 pub use error::{Error, Result};
 pub use httpant::server::{RefusalReason, ServedCert, TlsEvent};
@@ -51,6 +51,7 @@ pub struct Acme {
     directory: String,
     root_pem: Option<PathBuf>,
     store: Option<PathBuf>,
+    secret_store: Option<(PathBuf, SecretUnlock)>,
     kind: ChallengeKind,
     extra_names: Vec<String>,
     client: Option<Box<dyn AcmeClient>>,
@@ -75,6 +76,7 @@ impl Acme {
             directory: acme::LETS_ENCRYPT_PRODUCTION.to_owned(),
             root_pem: None,
             store: None,
+            secret_store: None,
             kind: ChallengeKind::Http01,
             extra_names: Vec::new(),
             client: None,
@@ -104,6 +106,14 @@ impl Acme {
     /// Keep the account and certificates here (default: your user data directory, under `webservant`). Contains private keys.
     pub fn store(mut self, dir: impl Into<PathBuf>) -> Self {
         self.store = Some(dir.into());
+        self
+    }
+
+    /// Keep the account key and the certificate's private key in this SecretAnt store file instead of files in [`Acme::store`]. The store
+    /// must already exist (made with `secretant`); it is opened for each read and write, so the `secretant` command line can use it between.
+    /// The certificate chain and names are public and stay in the store directory.
+    pub fn secret_store(mut self, path: impl Into<PathBuf>, unlock: SecretUnlock) -> Self {
+        self.secret_store = Some((path.into(), unlock));
         self
     }
 
@@ -387,7 +397,10 @@ impl Site {
             Some(d) => d.clone(),
             None => default_store().ok_or(Error::NoStore)?,
         };
-        let store = acme::Store::new(store_dir);
+        let mut store = acme::Store::new(store_dir);
+        if let Some((path, unlock)) = acme.secret_store {
+            store = store.with_secrets(acme::SecretBackend { path, unlock });
+        }
         let challenges = Arc::new(Challenges::default());
         let client: Box<dyn AcmeClient> = match acme.client {
             Some(c) => c,

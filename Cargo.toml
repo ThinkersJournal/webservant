@@ -2,7 +2,7 @@
 name = "webservant"
 version = "0.5.6"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.95"
 description = "A web server program and library: static files, a reverse proxy and automatic HTTPS certificates (ACME), on the Rust web library you choose (built on HTTPAnt)"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ThinkersJournal/webservant"
@@ -23,6 +23,7 @@ httpdate = "1.0.3"
 instant-acme = { version = "0.8.5", default-features = false, features = ["ring", "hyper-rustls", "rcgen", "x509-parser", "time"] }
 mime_guess = "2.0.5"
 serde = { version = "1.0.229", features = ["derive"] }
+secretant = "0.2.18"
 serde_json = "1.0.157"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "fs", "signal", "time", "sync"] }
 tokio-util = { version = "0.7.20", features = ["io"] }

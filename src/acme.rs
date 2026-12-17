@@ -211,10 +211,102 @@ fn now_secs() -> i64 {
 /// directory itself is made private before the first write: mode 0700 on Unix; on Windows its inherited permissions are removed and only the
 /// current user is granted access (`icacls`), whatever the location. If that cannot be done nothing is written (a private key is never put
 /// somewhere other users can read it).
+///
+/// With a [`SecretBackend`] the two private keys (the account's and the certificate's) go into a SecretAnt store instead of files; the
+/// certificate chain and the list of names are public and stay in the directory.
 #[derive(Debug, Clone)]
 pub(crate) struct Store {
     dir: PathBuf,
     private: Arc<Mutex<bool>>,
+    secrets: Option<SecretBackend>,
+}
+
+/// How to open the SecretAnt store that holds the keys.
+#[derive(Clone)]
+pub enum SecretUnlock {
+    /// The store's passphrase.
+    Passphrase(String),
+    /// The operating system, as the same user on the same machine (Windows always; macOS and Linux need SecretAnt's `os-keystore`).
+    Os,
+}
+
+impl std::fmt::Debug for SecretUnlock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Passphrase(_) => f.write_str("Passphrase(<redacted>)"),
+            Self::Os => f.write_str("Os"),
+        }
+    }
+}
+
+/// A SecretAnt store file and what opens it. The file must exist already (made with `secretant`); this program never creates one.
+#[derive(Debug, Clone)]
+pub(crate) struct SecretBackend {
+    pub(crate) path: PathBuf,
+    pub(crate) unlock: SecretUnlock,
+}
+
+/// A second open handle sees the file as of its open, so a write can find the file changed: open again and repeat, a few times.
+const SECRET_TRIES: usize = 4;
+
+impl SecretBackend {
+    fn open(&self) -> Result<secretant::FileStore, AcmeError> {
+        let pass;
+        let unlock = match &self.unlock {
+            SecretUnlock::Passphrase(p) => {
+                pass = secretant::SecretValue::from_string(p.clone());
+                secretant::Unlock::Passphrase(&pass)
+            }
+            SecretUnlock::Os => secretant::Unlock::Os,
+        };
+        secretant::FileStore::open_with(&self.path, unlock).map_err(|e| self.fail("open", &e))
+    }
+
+    /// Only SecretAnt's own error text, which never carries a name, a value or file text.
+    fn fail(&self, what: &str, e: &secretant::StoreError) -> AcmeError {
+        AcmeError(format!(
+            "cannot {what} the secret store `{}`: {e}. It must already exist (create it with `secretant`) and be opened with the right passphrase or OS wrap.",
+            self.path.display()
+        ))
+    }
+
+    fn get(&self, name: &str) -> Result<Option<Vec<u8>>, AcmeError> {
+        let store = self.open()?;
+        match secretant::Store::get(&store, name) {
+            Ok(v) => Ok(Some(v.expose().to_vec())),
+            Err(secretant::StoreError::NotFound) => Ok(None),
+            Err(e) => Err(self.fail("read", &e)),
+        }
+    }
+
+    fn put(&self, name: &str, value: &[u8]) -> Result<(), AcmeError> {
+        self.put_with(name, value, |_| ())
+    }
+
+    /// `between(n)` runs after attempt `n` opened the store and before it writes (tests change the file there).
+    fn put_with(
+        &self,
+        name: &str,
+        value: &[u8],
+        mut between: impl FnMut(usize),
+    ) -> Result<(), AcmeError> {
+        let mut last = None;
+        for attempt in 0..SECRET_TRIES {
+            let mut store = self.open()?;
+            between(attempt);
+            match secretant::Store::put(
+                &mut store,
+                name,
+                secretant::SecretValue::new(value.to_vec()),
+                Default::default(),
+            ) {
+                Ok(_) => return Ok(()),
+                Err(secretant::StoreError::Changed) => last = Some(secretant::StoreError::Changed),
+                Err(e) => return Err(self.fail("write to", &e)),
+            }
+        }
+        Err(self.fail("write to", &last.unwrap_or(secretant::StoreError::Changed)))
+    }
 }
 
 impl Store {
@@ -222,7 +314,18 @@ impl Store {
         Self {
             dir: dir.into(),
             private: Arc::default(),
+            secrets: None,
         }
+    }
+
+    /// Keep the account key and the certificate's private key in this SecretAnt store.
+    pub(crate) fn with_secrets(mut self, backend: SecretBackend) -> Self {
+        self.secrets = Some(backend);
+        self
+    }
+
+    fn secret_name(kind: &str, url: &str) -> String {
+        format!("webservant/{kind}/{url}")
     }
 
     /// Create the store directory and make it private, once per store.
@@ -260,6 +363,18 @@ impl Store {
     }
 
     pub(crate) fn load_account(&self, url: &str) -> Result<Option<AccountCredentials>, AcmeError> {
+        if let Some(s) = &self.secrets {
+            return match s.get(&Self::secret_name("account", url))? {
+                Some(b) => serde_json::from_slice(&b).map(Some).map_err(|e| {
+                    AcmeError(format!(
+                        "the account in the secret store is damaged (line {}, column {}).",
+                        e.line(),
+                        e.column()
+                    ))
+                }),
+                None => Ok(None),
+            };
+        }
         match std::fs::read(self.account_file(url)) {
             Ok(b) => serde_json::from_slice(&b)
                 .map(Some)
@@ -276,6 +391,9 @@ impl Store {
         creds: &AccountCredentials,
     ) -> Result<(), AcmeError> {
         let bytes = serde_json::to_vec(creds).map_err(|e| AcmeError(e.to_string()))?;
+        if let Some(s) = &self.secrets {
+            return s.put(&Self::secret_name("account", url), &bytes);
+        }
         self.ensure_private()?;
         write_private(&self.account_file(url), &bytes)
     }
@@ -289,9 +407,14 @@ impl Store {
         {
             return None;
         }
+        let key_pem = match &self.secrets {
+            // An unreadable secret store here means "no stored certificate": the caller then asks for a new one, and the save reports the cause.
+            Some(s) => String::from_utf8(s.get(&Self::secret_name("cert-key", url)).ok()??).ok()?,
+            None => std::fs::read_to_string(dir.join("key.pem")).ok()?,
+        };
         Some(Issued {
             chain_pem: std::fs::read_to_string(dir.join("chain.pem")).ok()?,
-            key_pem: std::fs::read_to_string(dir.join("key.pem")).ok()?,
+            key_pem,
         })
     }
 
@@ -303,7 +426,13 @@ impl Store {
     ) -> Result<(), AcmeError> {
         self.ensure_private()?;
         let dir = self.cert_dir(url);
-        write_private(&dir.join("key.pem"), issued.key_pem.as_bytes())?;
+        match &self.secrets {
+            Some(s) => s.put(
+                &Self::secret_name("cert-key", url),
+                issued.key_pem.as_bytes(),
+            )?,
+            None => write_private(&dir.join("key.pem"), issued.key_pem.as_bytes())?,
+        }
         write_private(&dir.join("chain.pem"), issued.chain_pem.as_bytes())?;
         // Written last: a crash before this leaves a certificate that is not used, never one for the wrong names.
         write_private(&dir.join("names.txt"), names.join("\n").as_bytes())
@@ -801,5 +930,160 @@ impl Core {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod secret_tests {
+    use super::*;
+    use secretant::{FileStore, SecretValue, Store as _};
+
+    fn pass() -> String {
+        ["canary", "pass", "7f3a"].join("-")
+    }
+    fn key_body() -> String {
+        ["CANARY", "KEY", "BODY0123"].concat()
+    }
+
+    fn backend() -> (tempfile::TempDir, SecretBackend) {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("s.secrets");
+        FileStore::create_with_params(
+            &path,
+            &SecretValue::from_string(pass()),
+            secretant::KdfParams {
+                m_kib: 8,
+                t: 1,
+                p: 1,
+            },
+        )
+        .unwrap();
+        let b = SecretBackend {
+            path,
+            unlock: SecretUnlock::Passphrase(pass()),
+        };
+        (tmp, b)
+    }
+
+    fn other_writer(b: &SecretBackend) {
+        let mut s = b.open().unwrap();
+        s.put(
+            "other",
+            SecretValue::from_string("x".into()),
+            Default::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn put_reopens_and_retries_when_the_file_changed() {
+        let (_t, b) = backend();
+        let mut changed = 0;
+        b.put_with("k", b"value", |n| {
+            if n < 2 {
+                other_writer(&b);
+                changed += 1;
+            }
+        })
+        .unwrap();
+        assert_eq!(changed, 2, "two attempts were interrupted, the third wrote");
+        assert_eq!(b.get("k").unwrap().unwrap(), b"value");
+        assert!(
+            b.get("other").unwrap().is_some(),
+            "the other writer's entry survived the retries"
+        );
+    }
+
+    #[test]
+    fn put_gives_up_after_a_bounded_number_of_tries() {
+        let (_t, b) = backend();
+        let mut opens = 0;
+        let err = b
+            .put_with("k", b"value", |_| {
+                other_writer(&b);
+                opens += 1;
+            })
+            .unwrap_err();
+        assert_eq!(opens, SECRET_TRIES);
+        assert!(err.0.contains("changed"), "{}", err.0);
+        assert_eq!(b.get("k").unwrap(), None, "nothing half-written");
+    }
+
+    #[test]
+    fn a_wrong_passphrase_error_names_no_secret() {
+        let (_t, mut b) = backend();
+        let wrong = ["wrong", "pass", "91bd"].join("-");
+        let wrong = wrong.as_str();
+        b.unlock = SecretUnlock::Passphrase(wrong.into());
+        let err = b.get("k").unwrap_err().0;
+        // Control: the check below does find the canary when it is there.
+        assert!(format!("x {wrong} y").contains(wrong));
+        assert!(!err.contains(wrong) && !err.contains(&pass()), "{err}");
+        assert!(
+            !format!("{b:?}").contains(wrong),
+            "Debug redacts the passphrase"
+        );
+    }
+
+    #[test]
+    fn a_stored_key_is_never_in_an_error_or_debug_text() {
+        let (_t, b) = backend();
+        let key = format!(
+            "{} {}\n{}\n{} {}\n",
+            "-----BEGIN",
+            "PRIVATE KEY-----",
+            key_body(),
+            "-----END",
+            "PRIVATE KEY-----"
+        );
+        let key = key.as_str();
+        let store = Store::new(_t.path().join("dir")).with_secrets(b.clone());
+        let issued = Issued {
+            chain_pem: "chain".into(),
+            key_pem: key.into(),
+        };
+        store
+            .save_cert("https://ca.test/dir", &["a.test".into()], &issued)
+            .unwrap();
+        // Control: the key really is in the secret store and not in the files.
+        assert_eq!(
+            b.get(&Store::secret_name("cert-key", "https://ca.test/dir"))
+                .unwrap()
+                .unwrap(),
+            key.as_bytes()
+        );
+        assert!(
+            !_t.path()
+                .join("dir")
+                .join("certs")
+                .read_dir()
+                .unwrap()
+                .any(|d| {
+                    let d = d.unwrap().path();
+                    d.join("key.pem").exists()
+                })
+        );
+        let got = store
+            .load_cert("https://ca.test/dir", &["a.test".into()])
+            .unwrap();
+        assert_eq!(got.key_pem, key);
+        // An error from a store that cannot be opened.
+        let mut bad = b.clone();
+        bad.path = _t.path().join("missing.secrets");
+        let err = Store::new(_t.path().join("d2"))
+            .with_secrets(bad.clone())
+            .save_cert("u", &["a.test".into()], &issued)
+            .unwrap_err()
+            .0;
+        for text in [
+            err,
+            format!("{bad:?}"),
+            format!("{store:?}"),
+            format!("{issued:?}"),
+        ] {
+            assert!(!text.contains(&key_body()), "{text}");
+        }
+        // Control: the scan finds the canary in text that holds the key.
+        assert!(key.contains(&key_body()));
     }
 }
