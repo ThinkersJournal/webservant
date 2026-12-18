@@ -296,3 +296,18 @@ async fn bad_settings_are_named_before_anything_listens() {
         .unwrap_err();
     assert!(e.to_string().contains("no.pem"), "{e}");
 }
+
+/// `serve` waits for Ctrl-C only once the site has started; a site with nothing to serve is an error at once, not a quiet wait or an `Ok`.
+#[tokio::test]
+async fn serve_with_nothing_to_serve_is_an_error_not_a_wait() {
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        Site::new("example.org").serve(),
+    )
+    .await
+    .expect("serve waited instead of failing");
+    assert!(
+        matches!(result, Err(webservant::Error::NothingToServe)),
+        "{result:?}"
+    );
+}
