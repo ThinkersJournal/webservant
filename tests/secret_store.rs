@@ -137,11 +137,19 @@ async fn a_wrong_passphrase_stops_the_site_without_echoing_it() {
     )
     .unwrap();
     let ca = FakeCa::default();
-    let err = match site(tmp.path(), &secrets, &wrong_pass(), ca).start().await {
+    let err = match site(tmp.path(), &secrets, &wrong_pass(), ca.clone())
+        .start()
+        .await
+    {
         Ok(_) => panic!("started with the wrong passphrase"),
         Err(e) => e.to_string(),
     };
     assert!(err.contains("secret store"), "{err}");
+    assert_eq!(
+        ca.calls.load(Ordering::SeqCst),
+        0,
+        "the CA was not asked for a certificate that could not be kept"
+    );
     assert!(
         !err.contains(&wrong_pass()) && !err.contains(&right_pass()),
         "{err}"

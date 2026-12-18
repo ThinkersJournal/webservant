@@ -401,6 +401,8 @@ impl Site {
         if let Some((path, unlock)) = acme.secret_store {
             store = store.with_secrets(acme::SecretBackend { path, unlock });
         }
+        // A store that cannot be opened is found now, before a port is bound or the CA is asked for a certificate it could not keep.
+        store.check_secrets().map_err(Error::Acme)?;
         let challenges = Arc::new(Challenges::default());
         let client: Box<dyn AcmeClient> = match acme.client {
             Some(c) => c,

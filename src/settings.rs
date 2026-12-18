@@ -195,7 +195,7 @@ impl Site {
                         _ => {
                             return Err(bad(
                                 "acme.secret_store",
-                                "needs the store's passphrase in the environment variable `WEBSERVANT_SECRET_PASSPHRASE`, or `acme.secret_store_os = true`",
+                                "needs the store's passphrase in the environment variable `WEBSERVANT_SECRET_PASSPHRASE`, or the OS wrap (`--secret-store-os`, or `acme.secret_store_os = true` in a settings file)",
                             ));
                         }
                     }
