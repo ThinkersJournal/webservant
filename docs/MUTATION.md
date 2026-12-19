@@ -19,3 +19,30 @@ Run 4 (the open-at-start code, `Store::check_secrets` and its call in `src/lib.r
 How the runs were made: every run (1 to 4) used `cargo mutants --jobs 1`, and `CARGO_TARGET_DIR` was unset, so each run built in its worktree's own `target/` (cargo-mutants copies the tree per mutant). No run used more than one job on a shared target directory, so no result here depends on that.
 
 Run 5 (the three run-4 survivors again, with the whole suite instead of three test files; `--jobs 1`, `CARGO_TARGET_DIR` unset; pattern `Site::server|Site::serve |InstantAcme::run`): 4 mutants, 2 caught, 1 unviable, 1 missed. `Site::server` replaced with `Ok(Default::default())` and `!=` replaced with `==` in `InstantAcme::run` were caught by tests outside run 4's test set. `Site::serve` replaced with `Ok(())` (`src/lib.rs:512`) was still missed, because no test reached `serve`, which waits for Ctrl-C. Test added after run 5: `serve_with_nothing_to_serve_is_an_error_not_a_wait` (`tests/files.rs`), which fails under that mutant by design (the empty site returns `NothingToServe` at once); it passes on the real code. Run 6 (`--re 'Site::serve '`, same settings, with the new test): 1 mutant, 1 caught, 0 missed. So all three run-4 survivors are now caught.
+
+## The rest of the crate, one file per run (2026-12-18 and 2026-12-19)
+
+Tool: cargo-mutants 27.1.0. Base: `f1b2593` (main at 0.6.2) with this branch's earlier commits. Each run: `cargo mutants --file <file> --jobs 1 --timeout 300`, the whole suite as the test set (`cargo test`), its own output directory. `CARGO_TARGET_DIR` was unset for all six runs, so each built in cargo-mutants' own copy of this worktree. The first five ran back to back; `lib.rs` ran after them. These counts are the state BEFORE the tests added in this branch; they have not been re-run.
+
+| file | mutants | caught | unviable | missed | timeout |
+|---|---|---|---|---|---|
+| `src/files.rs` | 75 | 52 | 7 | 16 | 0 |
+| `src/proxy.rs` | 65 | 53 | 3 | 7 | 2 |
+| `src/settings.rs` | 10 | 3 | 2 | 5 | 0 |
+| `src/main.rs` | 48 | 34 | 1 | 12 | 1 |
+| `src/error.rs` | 2 | 1 | 1 | 0 | 0 |
+| `src/lib.rs` | 60 | 23 | 30 | 7 | 0 |
+
+Missed, by name, and what this branch does about each (a test, or an argued equivalent). "Added a test" means the test is written and the whole suite passes with it (110 tests, 16 suites); it does NOT mean a re-run shows the mutant caught: no mutation run was repeated.
+
+`files.rs`: `component_ok` `||` to `&&` (test: `.` and `..` refused with dotfiles on); `etag` to `String::new()` and to `"xyzzy"` (test: weak tag with the length); `truncate_secs` `+` to `-` (test); `plain` to `Default::default()` (test); `parse_range`: `!=` to `==` on `If-Range`, the guards `b.is_empty()` and `a.is_empty() && n > 0` to `true`, `&&` to `||` and `>` to `>=` in the suffix arm, and the five `-` replacements at lines 335, 342 and 349 (tests: ranges cut to the file, ranges that are not plain, `If-Range`). `serve_file` `>` to `>=` at line 291 (`start > 0` before a seek): **equivalent**, a seek to offset 0 of a freshly opened file changes nothing; not tested.
+
+`proxy.rs`: `redact` to `String::new()` and to `"xyzzy"`, `wants_upgrade` `||` to `&&`, `has_dot_segment` `==` to `!=` at columns 72 and 85, and `decode` `<` to `<=` (tests added). `has_dot_segment` `&&` to `||` at column 39: **equivalent**, a segment with no backslash splits into itself, which the two checks before it already refuse. The two timeouts, `decode` `+=` to `*=` at lines 281 and 284, are an endless loop (the index stays 0); a timeout is not a catch and is recorded as a timeout.
+
+`settings.rs`: the arm `(Some(c), Some(k))` deleted, and the guard `!v.is_empty()` to `true`, to `false` and with `!` deleted (tests: a certificate with its key; a secret store with an unset, an empty and a set passphrase, and with the OS wrap). The arm `(None, None)` deleted: **equivalent**, the table is only looked at when it differs from the default, so both being unset cannot reach it.
+
+`main.rs`: `suggestion::distance` `+` to `*` (two); `settings_from_file` `+` to `*` and `!=` to `==` in the column count; `settings_from_args_with` `||` to `&&` at the five flag checks (lines 180 to 184) and the arm `(Some(c), Some(k))`; `main` `||` to `&&` twice (lines 271). Tests added for each (the usage and exit codes are in `tests/cli.rs`). The timeout, `main` `==` to `!=` at line 276 (`check` becomes true for `serve`), is not tested: it starts a server that does not stop.
+
+`error.rs`: no miss; the one unviable is `From<httpant::Error>` returning `Default::default()`.
+
+`lib.rs`: `Debug` for `Acme`, `TlsSink` and `RunningSite` to `Ok(Default::default())`, `Site::name` to `""` and to `"xyzzy"`, `default_store` to `None` and to `Some(Default::default())` (tests added). 30 more did not compile (unviable).

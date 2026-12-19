@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 - 2026-12-19 (allocated by pm-assist; **Breaking**: building now needs a C compiler)
+
+- HTTPAnt `~0.9.6` to `~0.10.8`, SecretAnt 0.2.28 to 0.3.0 (its command-line `put` and `rotate` now refuse an empty value; the library is unchanged, and webservant does not call the command), dev-dependency ConfigurAnt 0.9.0 to 0.15.0, tokio 1.54.2, httpdate 1.0.4. **Breaking: webservant now needs a C compiler to build.** HTTPAnt 0.10 moved TLS to `aws-lc-rs`, which compiles a C library (NASM is not needed on Windows). webservant now uses `aws-lc-rs` too (`instant-acme`, and the test-only `rustls` and `tokio-rustls`), so one crypto provider is in the build. No webservant API or command line changed; all tests pass.
+
 ## 0.6.2 - 2026-12-19 (allocated by pm-assist; dependency update, not breaking)
 
 - SecretAnt 0.2.28. With it, a save keeps the store file in place; a read during a save succeeds (tested: 1889 reads, 57 saves, 0 failed). Writing from two programs at once is still not supported. New test `tests/read_while_save.rs`.

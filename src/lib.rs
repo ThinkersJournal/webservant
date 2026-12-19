@@ -739,3 +739,21 @@ impl RunningSite {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_store_is_a_webservant_folder_under_the_users_data_folder() {
+        let p = default_store().expect("this box has a data folder");
+        assert!(p.ends_with("webservant"), "{p:?}");
+        assert!(p.components().count() > 1, "{p:?}");
+    }
+
+    #[test]
+    fn a_tls_sink_prints_its_name_and_nothing_it_holds() {
+        let sink = TlsSink(Arc::new(|_| {}));
+        assert_eq!(format!("{sink:?}"), "TlsSink");
+    }
+}

@@ -358,4 +358,41 @@ mod tests {
         .to_string();
         assert!(!e.contains("secretpw") && !e.contains("token=abc"), "{e}");
     }
+
+    #[test]
+    fn an_upstream_is_printed_without_user_query_or_fragment() {
+        assert_eq!(redact("http://user:pw@host:80/p?q=1#f"), "http://host:80/p");
+        assert_eq!(redact("https://host/a#frag"), "https://host/a");
+        assert_eq!(redact("host/x?y"), "host/x");
+    }
+
+    #[test]
+    fn either_an_upgrade_header_or_a_connection_upgrade_wants_an_upgrade() {
+        let mut only_upgrade = HeaderMap::new();
+        only_upgrade.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+        assert!(wants_upgrade(&only_upgrade));
+        let mut only_connection = HeaderMap::new();
+        only_connection.insert(
+            header::CONNECTION,
+            HeaderValue::from_static("keep-alive, Upgrade"),
+        );
+        assert!(wants_upgrade(&only_connection));
+        let mut neither = HeaderMap::new();
+        neither.insert(header::CONNECTION, HeaderValue::from_static("keep-alive"));
+        assert!(!wants_upgrade(&neither));
+    }
+
+    #[test]
+    fn a_backslash_segment_is_a_dot_segment_only_with_a_dot_part() {
+        assert!(has_dot_segment("/a\\..\\b"));
+        assert!(has_dot_segment("/a\\.\\b"));
+        assert!(!has_dot_segment("/a\\b"));
+    }
+
+    #[test]
+    fn a_truncated_percent_escape_is_kept_as_it_is() {
+        assert_eq!(decode("a%2"), "a%2");
+        assert_eq!(decode("%2"), "%2");
+        assert_eq!(decode("%2e"), ".");
+    }
 }
