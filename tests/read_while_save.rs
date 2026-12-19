@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Read-while-save check: one thread saves a secret over and over while another reopens the store file and reads it.
-//! On secretant 0.2.18 a save renames the live file aside first, so a reader can find no file. From 0.2.26 it must not.
+//! A save keeps the store file in place, so a read during a save must succeed. Registry secretant only (no path or git dependency).
 //! Registry secretant only (no path or git dependency).
 
 use std::sync::Arc;

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- SecretAnt 0.2.18 to 0.2.28. A save no longer leaves the store file absent for a moment, so a read with the `secretant` command line during a service's save did not fail in our test (1889 reads, 57 saves, 0 failed; on 0.2.18 the same test failed 335 reads). Writing from both at once is still not supported. New test `tests/read_while_save.rs`.
+- SecretAnt 0.2.28. With it, a save keeps the store file in place; a read during a save succeeds (tested: 1889 reads, 57 saves, 0 failed). Writing from two programs at once is still not supported. New test `tests/read_while_save.rs`.
 
 ## [0.6.1] - 2026-12-18 (allocated by pm-assist; fix, not breaking)
 
