@@ -2206,9 +2206,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "secretant"
-version = "0.2.18"
+version = "0.2.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63febeba316bf24dca999149a2e006dbd3896884210390048f891300280ddea5"
+checksum = "a0f38f6f83d110569b2cabbc9c991a70d954afa2aedd6c20892c60af2b4f8d6b"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -2884,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "webservant"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "bytes",
  "configurant",

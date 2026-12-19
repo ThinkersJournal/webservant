@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 - 2026-12-19 (allocated by pm-assist; dependency update, not breaking)
+
+- SecretAnt 0.2.28. With it, a save keeps the store file in place; a read during a save succeeds (tested: 1889 reads, 57 saves, 0 failed). Writing from two programs at once is still not supported. New test `tests/read_while_save.rs`.
+
 ## [0.6.1] - 2026-12-18 (allocated by pm-assist; fix, not breaking)
 
 - Fix (found by the README trial): a secret store that cannot be opened (missing file, wrong passphrase) is now an error at start, before a port is bound or the CA is asked for a certificate; before, the CA issued a certificate that could not then be saved. Error texts name `--secret-store-os`. Tests for the account through the secret store, `Debug` redaction and the file-backed account read; `docs/MUTATION.md`.
