@@ -580,9 +580,9 @@ dependencies = [
 
 [[package]]
 name = "configurant"
-version = "0.9.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba25cf428aa8f58fb9efd6957ebb0660312cb9589c6a5ccc8039112c9b18b49e"
+checksum = "0fca107acfcf8e1d5b18a62c3ff58379074e0e0c9f9af7bf2e4bb29d1f2d3da6"
 dependencies = [
  "clap",
  "redactant",
@@ -1064,9 +1064,9 @@ dependencies = [
 
 [[package]]
 name = "httpant"
-version = "0.10.6"
+version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd0d46a88afe6b0f56c6e89dab6893094b1149f1df67ba869890fea8d220edf9"
+checksum = "349957a804e2101c076eb16e7e8e6f7f422fd21cfd154faa4ee135a7c650c99a"
 dependencies = [
  "httpant-client",
  "httpant-core",
@@ -1075,9 +1075,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-client"
-version = "0.10.6"
+version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d922e8e3311d343b583d5cff2fade17ff64b77e63973a24cca3f2774ef0faccd"
+checksum = "29f68752fe1dcdbff9afa6c00d539116c6383a2dedbf28a90fa3ea41c3b5e831"
 dependencies = [
  "bytes",
  "http-body",
@@ -1094,9 +1094,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-core"
-version = "0.10.6"
+version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "71f75a6fa8783224351510221449f570142972efd34fa8246a9febb94fae09c2"
+checksum = "9d97478e461d15cfe13752f5830bcee1564422e499dee3e58cff396c992650d6"
 dependencies = [
  "bytes",
  "http 1.6.0",
@@ -1111,9 +1111,9 @@ dependencies = [
 
 [[package]]
 name = "httpant-server"
-version = "0.10.6"
+version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "194db08b9b74499926147f32acc1f33f4616055d5b54701567ae3fac9f07c241"
+checksum = "cfd7dcbefc713d62c38936a7685094d1752d633f5c3e07b9a8aba8e4834bb54d"
 dependencies = [
  "actix-http",
  "actix-service",
@@ -1936,9 +1936,9 @@ dependencies = [
 
 [[package]]
 name = "redactant"
-version = "0.1.17"
+version = "0.1.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de88d3a0d5dbaf8263b6edc0d7239b3a7f2936d6b9d2577995c0cf92149fd114"
+checksum = "e66e9305440f1ae735527f69a44b9a1da831987cf84b52f50be1a1b5502feb95"
 dependencies = [
  "hmac",
  "sha2",
@@ -2265,9 +2265,9 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "secretant"
-version = "0.2.28"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0f38f6f83d110569b2cabbc9c991a70d954afa2aedd6c20892c60af2b4f8d6b"
+checksum = "eaaf3b5c647536be57f351e0332074970cd9e6af990390506f5d18cacad10079"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -2684,9 +2684,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.21+spec-1.1.0"
+version = "0.25.22+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
+checksum = "6b9e2f174230a9e221833335599d494f42b5888d57ba05bad4ea1eea52708a79"
 dependencies = [
  "indexmap",
  "toml_datetime",
