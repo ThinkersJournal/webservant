@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 - 2026-12-19 (allocated by pm-assist; dependency update, not breaking)
 
 - SecretAnt 0.2.28. With it, a save keeps the store file in place; a read during a save succeeds (tested: 1889 reads, 57 saves, 0 failed). Writing from two programs at once is still not supported. New test `tests/read_while_save.rs`.
 

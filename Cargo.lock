@@ -2884,7 +2884,7 @@ dependencies = [
 
 [[package]]
 name = "webservant"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "bytes",
  "configurant",
