@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.3 - 2026-12-19 (allocated by pm-assist; dependency update, tests and docs)
 
 - HTTPAnt `~0.9.6` to `~0.10.8`, SecretAnt 0.2.28 to 0.3.0 (its command-line `put` and `rotate` now refuse an empty value; the library is unchanged, and webservant does not call the command), dev-dependency ConfigurAnt 0.9.0 to 0.15.0, tokio 1.54.2, httpdate 1.0.4. **Building now needs a C compiler:** HTTPAnt 0.10 moved TLS to `aws-lc-rs`, which compiles a C library (NASM is not needed on Windows). webservant now uses `aws-lc-rs` too (`instant-acme`, and the test-only `rustls` and `tokio-rustls`), so one crypto provider is in the build; with two, a program that builds a TLS client configuration cannot pick one and panics. No webservant API changed; all tests pass.
 
