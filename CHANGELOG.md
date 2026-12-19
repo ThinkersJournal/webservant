@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- SecretAnt 0.2.18 to 0.2.28. A save no longer leaves the store file absent for a moment, so a read with the `secretant` command line during a service's save did not fail in our test (1889 reads, 57 saves, 0 failed; on 0.2.18 the same test failed 335 reads). Writing from both at once is still not supported. New test `tests/read_while_save.rs`.
+
 ## [0.6.1] - 2026-12-18 (allocated by pm-assist; fix, not breaking)
 
 - Fix (found by the README trial): a secret store that cannot be opened (missing file, wrong passphrase) is now an error at start, before a port is bound or the CA is asked for a certificate; before, the CA issued a certificate that could not then be saved. Error texts name `--secret-store-os`. Tests for the account through the secret store, `Debug` redaction and the file-backed account read; `docs/MUTATION.md`.
