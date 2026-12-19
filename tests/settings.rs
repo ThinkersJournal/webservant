@@ -227,3 +227,57 @@ async fn a_malformed_address_is_named_not_reported_as_address_in_use() {
         site.shutdown().await.unwrap();
     }
 }
+
+#[test]
+fn a_certificate_with_its_key_is_accepted() {
+    let s = parse(r#"{"name":"a","files":"x","tls":{"cert":"c.pem","key":"k.pem"}}"#).unwrap();
+    assert!(Site::from_settings(&s).is_ok());
+}
+
+#[test]
+fn a_secret_store_needs_a_passphrase_that_is_not_empty_unless_the_os_wrap_is_asked_for() {
+    let json = |os: bool| {
+        format!(
+            r#"{{"name":"a","files":"x","acme":{{"contact":"m@a.org","secret_store":"s.secrets","secret_store_os":{os}}}}}"#
+        )
+    };
+    let site = |os: bool| Site::from_settings(&parse(&json(os)).unwrap());
+    // Only this test in this binary reads or writes this variable.
+    unsafe { std::env::remove_var("WEBSERVANT_SECRET_PASSPHRASE") };
+    assert!(
+        site(false)
+            .unwrap_err()
+            .to_string()
+            .contains("WEBSERVANT_SECRET_PASSPHRASE")
+    );
+    unsafe { std::env::set_var("WEBSERVANT_SECRET_PASSPHRASE", "") };
+    assert!(site(false).is_err(), "an empty passphrase is no passphrase");
+    unsafe { std::env::set_var("WEBSERVANT_SECRET_PASSPHRASE", "a passphrase") };
+    assert!(site(false).is_ok());
+    unsafe { std::env::remove_var("WEBSERVANT_SECRET_PASSPHRASE") };
+    assert!(site(true).is_ok(), "the OS wrap needs no passphrase");
+}
+
+#[test]
+fn the_site_keeps_its_name_and_the_acme_settings_print_without_secrets() {
+    let site = Site::new("example.org");
+    assert_eq!(site.name(), "example.org");
+    let shown = format!("{:?}", webservant::Acme::new("me@example.org").staging());
+    assert!(shown.starts_with("Acme {"), "{shown}");
+    assert!(shown.contains("kind"), "{shown}");
+    assert!(!shown.contains("me@example.org"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_running_site_prints_its_address() {
+    let tmp = tempfile::tempdir().unwrap();
+    let site = Site::new("localhost")
+        .files(tmp.path())
+        .bind("127.0.0.1:0")
+        .start()
+        .await
+        .unwrap();
+    let shown = format!("{site:?}");
+    assert!(shown.starts_with("RunningSite {"), "{shown}");
+    assert!(shown.contains(&site.addr().to_string()), "{shown}");
+}

@@ -502,4 +502,52 @@ CANARY-VALUE = 1
             assert!(settings_from_args(args(bad)).is_err(), "{bad:?}");
         }
     }
+
+    #[test]
+    fn a_site_option_without_acme_is_refused_for_each_flag_alone() {
+        for flags in [
+            &["--staging"][..],
+            &["--acme-store", "d"],
+            &["--secret-store", "f"],
+            &["--secret-store-os"],
+            &["--also-name", "x.example.org"],
+            &["--acme-directory", "https://x/dir"],
+            &["--acme-ca-root", "r.pem"],
+            &["--renew-check-every", "5"],
+        ] {
+            let mut a = vec!["serve", "--files", "pub"];
+            a.extend_from_slice(flags);
+            let e = settings_from_args(args(&a)).unwrap_err();
+            assert!(e.contains("only apply with"), "{flags:?}: {e}");
+        }
+    }
+
+    #[test]
+    fn a_certificate_and_its_key_together_are_accepted_and_one_alone_is_not() {
+        let s = settings_from_args(args(&[
+            "serve", "--files", "pub", "--cert", "c.pem", "--key", "k.pem",
+        ]))
+        .unwrap();
+        let t = s.tls.unwrap();
+        assert_eq!(t.cert.as_deref(), Some(std::path::Path::new("c.pem")));
+        assert_eq!(t.key.as_deref(), Some(std::path::Path::new("k.pem")));
+        assert!(settings_from_args(args(&["serve", "--files", "pub", "--cert", "c.pem"])).is_err());
+    }
+
+    #[test]
+    fn a_config_file_error_names_the_line_and_the_column() {
+        let e = settings_from_args_with(args(&["serve", "--config", "site.toml"]), &|_| {
+            Ok("name = \"x\"\nbind = CANARY\n".to_owned())
+        })
+        .unwrap_err();
+        assert!(e.contains("line 2, column 8"), "{e}");
+    }
+
+    #[test]
+    fn a_mistyped_option_suggests_the_close_one_and_a_far_one_suggests_nothing() {
+        assert_eq!(suggestion("--stagin"), Some("--staging"));
+        assert_eq!(suggestion("--stagging"), Some("--staging"));
+        assert_eq!(suggestion("--stoging"), Some("--staging"));
+        assert_eq!(suggestion("--zzzzzzzzzz"), None);
+    }
 }

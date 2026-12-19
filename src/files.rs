@@ -423,4 +423,103 @@ mod tests {
                 .component_ok(".well-known")
         );
     }
+
+    fn info_with(headers: &[(&str, &str)]) -> Info {
+        let mut h = http::HeaderMap::new();
+        for (k, v) in headers {
+            h.insert(
+                http::header::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                http::HeaderValue::from_str(v).unwrap(),
+            );
+        }
+        Info {
+            method: http::Method::GET,
+            path: "/".into(),
+            query: None,
+            headers: h,
+        }
+    }
+
+    fn range(h: &[(&str, &str)], len: u64) -> String {
+        match parse_range(&info_with(h), len, "W/\"e\"") {
+            RangeOutcome::Whole => "whole".into(),
+            RangeOutcome::Part(s, e) => format!("{s}-{e}"),
+            RangeOutcome::Unsatisfiable => "unsatisfiable".into(),
+        }
+    }
+
+    #[test]
+    fn dot_and_dotdot_are_refused_even_when_dotfiles_are_allowed() {
+        let f = Files::new(Path::new("."), true).unwrap();
+        assert!(!f.component_ok("."));
+        assert!(!f.component_ok(".."));
+    }
+
+    #[test]
+    fn the_etag_is_weak_and_carries_the_length() {
+        let meta = std::fs::metadata("Cargo.toml").unwrap();
+        let tag = etag(&meta);
+        assert!(
+            tag.starts_with(&format!("W/\"{:x}-", meta.len())) && tag.ends_with('"'),
+            "{tag}"
+        );
+    }
+
+    #[test]
+    fn truncating_to_seconds_drops_the_fraction_and_keeps_the_second() {
+        let t = SystemTime::UNIX_EPOCH + std::time::Duration::from_millis(5_700);
+        assert_eq!(
+            truncate_secs(t),
+            SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(5)
+        );
+    }
+
+    #[test]
+    fn plain_carries_the_status_it_is_given() {
+        assert_eq!(plain(StatusCode::NOT_FOUND).status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            plain(StatusCode::INTERNAL_SERVER_ERROR).status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    #[test]
+    fn ranges_are_cut_to_the_file() {
+        // `len - 1` is the last byte: an end past it is clamped to it, and an open end runs to it.
+        assert_eq!(range(&[("range", "bytes=0-99")], 10), "0-9");
+        assert_eq!(range(&[("range", "bytes=2-")], 10), "2-9");
+        assert_eq!(range(&[("range", "bytes=-3")], 10), "7-9");
+        assert_eq!(range(&[("range", "bytes=2-4")], 10), "2-4");
+        assert_eq!(range(&[("range", "bytes=10-")], 10), "unsatisfiable");
+        assert_eq!(range(&[("range", "bytes=-3")], 0), "unsatisfiable");
+    }
+
+    #[test]
+    fn a_range_that_is_not_a_plain_one_gives_the_whole_file() {
+        for h in [
+            "bytes=1-x", // an end that is not a number (the open-end arm needs it empty)
+            "bytes=x-5", // a start that is not a number (the suffix arm needs it empty)
+            "bytes=-0",  // a suffix of nothing
+            "bytes=5-2", // reversed
+            "bytes=0-1,3-4",
+            "items=0-1",
+        ] {
+            assert_eq!(range(&[("range", h)], 10), "whole", "{h}");
+        }
+    }
+
+    #[test]
+    fn if_range_must_match_the_etag_for_a_range_to_apply() {
+        let with = |ir: &str| match parse_range(
+            &info_with(&[("range", "bytes=0-1"), ("if-range", ir)]),
+            10,
+            "W/\"e\"",
+        ) {
+            RangeOutcome::Part(..) => "part",
+            RangeOutcome::Whole => "whole",
+            RangeOutcome::Unsatisfiable => "unsatisfiable",
+        };
+        assert_eq!(with("W/\"e\""), "part");
+        assert_eq!(with("W/\"other\""), "whole");
+    }
 }
