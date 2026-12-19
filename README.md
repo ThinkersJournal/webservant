@@ -2,7 +2,7 @@
 
 **Serve a folder of files as a website, on the Rust web library you choose.**
 
-> **Pre-release (0.x).** On crates.io at 0.4.13 (the first published version was 0.4.4). Until 1.0 a breaking change bumps the second number (0.4 to 0.5), so pin it (`webservant = "0.4"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
+> **Pre-release (0.x).** The newest version on crates.io, read on 2026-12-19, is 0.5.3 (the first published version was 0.4.4); this repository is ahead of it. Until 1.0 a breaking change bumps the second number (0.5 to 0.6), so pin it (`webservant = "0.5"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
 
 ```rust
 #[tokio::main]
@@ -22,7 +22,7 @@ mkdir public && echo "<h1>Hello</h1>" > public/index.html
 webservant serve --files ./public
 ```
 
-The Rust version prints nothing while it runs (that is success); the command prints one `serving ...` line. (Before 0.4.4, the first release, `cargo install webservant` could not find it.)
+Building needs a C compiler (HTTPAnt 0.10 uses `aws-lc-rs` for TLS, which compiles a C library; NASM is not needed on Windows). The Rust version prints nothing while it runs (that is success); the command prints one `serving ...` line. (Before 0.4.4, the first release, `cargo install webservant` could not find it.)
 
 To use it as a library: `cargo add webservant` and `cargo add tokio --features macros,rt-multi-thread`. The repository's CI also runs
 [`examples/hello.rs`](https://github.com/ThinkersJournal/webservant/blob/main/examples/hello.rs), a version that serves a file, fetches it, checks it
