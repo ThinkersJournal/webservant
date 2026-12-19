@@ -39,15 +39,15 @@ State read at `origin/main` `6ea9bc1` plus this branch. "Done" claims only what 
 | G5 | What the package contains is right | **done** | `include` in `Cargo.toml` lists sources, examples, the settings schema, the quickstart, README, changelog and both licences |
 | G6 | The package builds from its tarball | **done, kept by CI** | `package` job: `cargo publish --dry-run --locked` |
 | G7 | Minimum Rust version is a claim that is checked | **done** | `rust-version = "1.89"`, kept by the `msrv` CI job. Measured: `cargo +1.89 check --locked` passes; 1.88 is refused because `httpant` 0.9.6 requires 1.89 |
-| G8 | Hub card ready | **card written; registry entry not flipped** | `easyants-card.toml` (status `ready`, `cargo add webservant`, `examples/hello.rs` lines 12 to 20). The registry entry (`repo`, `card = "required"`) is pm-ants's to change |
+| G8 | Hub card ready | **card written; registry entry not flipped** | `easyants-card.toml` (status `ready`, `cargo add webservant`, `examples/hello.rs` lines 12 to 20). The registry entry (`repo`, `card = "required"`) is pm-ants's to change, but only once a human has run QUICKSTART Part 2 against Let's Encrypt staging on a real domain; CireSnave may do it by his own choice (board 455 archived, ruled E 2026-11-16); recorded as a human run if he does |
 
 **Open before the card is true to "ready":** G4's person-run Part 2 and a production issuance (board 455 and the host decisions below). The card says `ready` on the strength of the staging runs; pm-ants decides whether that is enough.
 
 ## G4 staging run with a real domain: exact steps (pm-ants [TASK] 2026-12-15, PM ruling B)
 
-Purpose: the registry flip waits on a real-domain run of QUICKSTART Part 2 against Let's Encrypt **staging**, by a person. Nothing here touches the real service, so it cannot use up production limits.
+Purpose: the registry flip needs a real-domain run of QUICKSTART Part 2 against Let's Encrypt **staging**, by a person (no run is scheduled; CireSnave may do it by his own choice). Nothing here touches the real service, so it cannot use up production limits.
 
-**CireSnave supplies (about 30 minutes of his time, plus DNS spread):**
+**A person supplies (about 30 minutes, plus DNS spread):**
 1. A domain or subdomain he controls, with DNS he can edit (here `HOST`, e.g. `ws-test.example.org`).
 2. A Linux server with its own public IPv4 address that he can SSH into (Debian or Ubuntu; a small rented VPS), ports 80 and 443 open in the host's firewall panel and in `ufw` if active.
 3. An email address he can read (`ME`).
