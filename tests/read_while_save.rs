@@ -58,8 +58,10 @@ fn a_reader_never_finds_the_store_missing_during_saves() {
     };
 
     let (mut reads, mut failed) = (0usize, 0usize);
+    // At least 8 seconds, and on a loaded machine until the writer has done enough saves to overlap with the reads (at most 90 seconds).
     let until = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < until {
+    let hard = Instant::now() + Duration::from_secs(90);
+    while Instant::now() < until || (saves.load(Ordering::SeqCst) <= 20 && Instant::now() < hard) {
         reads += 1;
         match FileStore::open(&path, &unlock) {
             Ok(r) => {

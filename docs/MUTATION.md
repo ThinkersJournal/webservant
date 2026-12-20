@@ -46,3 +46,9 @@ Missed, by name, and what this branch does about each (a test, or an argued equi
 `error.rs`: no miss; the one unviable is `From<httpant::Error>` returning `Default::default()`.
 
 `lib.rs`: `Debug` for `Acme`, `TlsSink` and `RunningSite` to `Ok(Default::default())`, `Site::name` to `""` and to `"xyzzy"`, `default_store` to `None` and to `Some(Default::default())` (tests added). 30 more did not compile (unviable).
+
+## Second run, with the tests added by #38 (started 2026-12-19; in progress)
+
+Base: main at `4e06e29`. Same method as above (one file per run, `--jobs 1`, `--timeout 300`, the whole suite, `CARGO_TARGET_DIR` unset). A first attempt on `files.rs` never tested a mutant: its unmutated baseline failed, because `tests/read_while_save.rs` demanded more than 20 saves in 8 seconds and the machine was loaded (1741 reads, 0 failed, 12 saves). That is a flaw in the test, not in webservant; the test now keeps reading until the writer has done more than 20 saves (at most 90 seconds).
+
+`src/proxy.rs`: 65 mutants, 59 caught, 3 unviable, 2 timeouts, 1 missed (was 7 missed, 2 timeouts). Still not caught, by name: the two timeouts, `decode` `+=` to `*=` (lines 281 and 284), an endless loop. Missed: `Proxy::handle` `&&` to `||` at `src/proxy.rs:187:52` (the `parts.method != GET && parts.method != HEAD` test for a request body). **That one was caught in the first run and missed in this one**, with no change to `src/proxy.rs` between them, so its catch depends on something that is not stable (timing or test order); it is not explained here. The run for `settings.rs`, `main.rs`, `lib.rs` and a redo of `files.rs` is paused for a quiet window and not yet made.
