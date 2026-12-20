@@ -333,13 +333,12 @@ async fn server_accepts(addr: std::net::SocketAddr, sni: Option<&str>) -> bool {
             Ok(HandshakeSignatureValid::assertion())
         }
         fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-            ClientConfig::builder()
-                .crypto_provider()
+            tokio_rustls::rustls::crypto::aws_lc_rs::default_provider()
                 .signature_verification_algorithms
                 .supported_schemes()
         }
     }
-    let provider = ClientConfig::builder().crypto_provider().clone();
+    let provider = Arc::new(tokio_rustls::rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .unwrap()
