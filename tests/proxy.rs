@@ -135,7 +135,7 @@ async fn upstream() -> (httpant::RunningServer, Arc<AtomicUsize>) {
             for (k, v) in &parts.headers {
                 report.push_str(&format!("{}: {}\n", k.as_str(), v.to_str().unwrap_or("?")));
             }
-            let body = body.bytes(1 << 20).await.unwrap();
+            let body = body.bytes(4 << 20).await.unwrap();
             report.push('\n');
             let mut out = report.into_bytes();
             out.extend_from_slice(&body);
@@ -538,6 +538,24 @@ Connection: close
     let mut buf = Vec::new();
     let _ = s.read_to_end(&mut buf).await;
     String::from_utf8_lossy(&buf).into_owned()
+}
+
+#[tokio::test]
+async fn the_default_body_limit_is_two_mib_as_the_readme_says() {
+    let (up, _) = upstream().await;
+    let (_t, site) = front(&up, false).await;
+    let two_mib = 2 * 1024 * 1024;
+    let ok = raw(site.addr(), "POST", "/api/echo", &[], &vec![b'x'; two_mib]).await;
+    assert_eq!(ok.status, 200, "exactly 2 MiB is accepted");
+    let big = raw(
+        site.addr(),
+        "POST",
+        "/api/echo",
+        &[],
+        &vec![b'x'; two_mib + 1],
+    )
+    .await;
+    assert_eq!(big.status, 413, "one byte more is refused");
 }
 
 #[tokio::test]
