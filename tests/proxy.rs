@@ -219,6 +219,8 @@ async fn forwards_path_with_prefix_removed_query_method_and_body() {
     )
     .await;
     assert!(r.text().starts_with("POST /echo\n"));
+    // A request that has a body keeps the header that says how long it is.
+    assert_eq!(seen_header(&r.text(), "content-length").unwrap(), "100000");
     let at = r.body.windows(2).position(|w| w == b"\n\n").unwrap() + 2;
     assert_eq!(
         &r.body[at..],
