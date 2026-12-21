@@ -549,5 +549,8 @@ CANARY-VALUE = 1
         assert_eq!(suggestion("--stagging"), Some("--staging"));
         assert_eq!(suggestion("--stoging"), Some("--staging"));
         assert_eq!(suggestion("--zzzzzzzzzz"), None);
+        // A prefix of a long option is three or more edits away, so it is not close: skipping the rest of the option must cost something.
+        assert_eq!(suggestion("--renew"), None);
+        assert_eq!(suggestion("--acme-d"), Some("--acme"));
     }
 }

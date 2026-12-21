@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1 - 2026-12-21 (allocated by pm-assist; behaviour fix, not breaking)
+
+- HTTPAnt `~0.10.10` (was `~0.10.8`), SecretAnt 0.3.5 (was 0.3.0), and a full `cargo update` of the lockfile. No webservant API changed; the whole suite passes. `tests/read_while_save.rs` no longer fails on a loaded machine: it reads until the writer has done more than 20 saves (at most 90 seconds) instead of failing at 12. Not breaking.
+
+- GET and HEAD requests are forwarded without `Content-Length` and `Transfer-Encoding`, and without a body. Other methods keep their headers and body as before. Tests: `a_body_sent_with_a_get_is_not_forwarded`, `a_get_reaches_the_upstream_without_any_body_framing`.
+
 ## 0.7.0 - 2026-12-19 (allocated by pm-assist; **Breaking**: building now needs a C compiler)
 
 - HTTPAnt `~0.9.6` to `~0.10.8`, SecretAnt 0.2.28 to 0.3.0 (its command-line `put` and `rotate` now refuse an empty value; the library is unchanged, and webservant does not call the command), dev-dependency ConfigurAnt 0.9.0 to 0.15.0, tokio 1.54.2, httpdate 1.0.4. **Breaking: webservant now needs a C compiler to build.** HTTPAnt 0.10 moved TLS to `aws-lc-rs`, which compiles a C library (NASM is not needed on Windows). webservant now uses `aws-lc-rs` too (`instant-acme`, and the test-only `rustls` and `tokio-rustls`), so one crypto provider is in the build. No webservant API or command line changed; all tests pass.

@@ -169,7 +169,12 @@ impl Proxy {
         }
 
         let mut up = self.inner.client.request(parts.method.clone(), &url);
+        // GET and HEAD go without a body, so the headers that announce one must not go either: the upstream would wait for bytes that never come.
+        let has_body = parts.method != Method::GET && parts.method != Method::HEAD;
         for (name, value) in forwardable(&parts.headers) {
+            if !has_body && matches!(name.as_str(), "content-length" | "transfer-encoding") {
+                continue;
+            }
             up = up.header(name.as_str(), value.as_bytes());
         }
         if let Some(host) = parts.headers.get(header::HOST) {
@@ -184,7 +189,6 @@ impl Proxy {
             };
             up = up.header("x-forwarded-proto", proto);
         }
-        let has_body = parts.method != Method::GET && parts.method != Method::HEAD;
         if has_body {
             up = up.body_stream(body);
         }
