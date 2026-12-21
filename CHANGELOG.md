@@ -4,7 +4,7 @@
 
 - HTTPAnt `~0.10.10` (was `~0.10.8`), SecretAnt 0.3.5 (was 0.3.0), and a full `cargo update` of the lockfile. No webservant API changed; the whole suite passes. `tests/read_while_save.rs` no longer fails on a loaded machine: it reads until the writer has done more than 20 saves (at most 90 seconds) instead of failing at 12. Not breaking.
 
-- The proxy no longer forwards `Content-Length` or `Transfer-Encoding` on a GET or HEAD, because it never forwarded their body: the upstream was told to expect bytes that did not come and the request waited. Nothing that worked relied on the old behaviour (the header without its body was never a complete request); a GET with `Content-Length: 0` now goes without that header, which says the same thing. Tests: `a_body_sent_with_a_get_is_not_forwarded`, `a_get_reaches_the_upstream_without_any_body_framing`.
+- GET and HEAD requests are forwarded without `Content-Length` and `Transfer-Encoding`, and without a body. Other methods keep their headers and body as before. Tests: `a_body_sent_with_a_get_is_not_forwarded`, `a_get_reaches_the_upstream_without_any_body_framing`.
 
 ## 0.7.0 - 2026-12-19 (allocated by pm-assist; **Breaking**: building now needs a C compiler)
 
