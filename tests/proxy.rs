@@ -241,6 +241,34 @@ async fn forwards_path_with_prefix_removed_query_method_and_body() {
 }
 
 #[tokio::test]
+async fn a_get_reaches_the_upstream_without_any_body_framing() {
+    let (up, _) = upstream().await;
+    let (_t, site) = front(&up, true).await;
+    // A GET has no body to forward: the upstream must not be told one is coming (`Transfer-Encoding` or a `Content-Length`).
+    let r = raw(site.addr(), "GET", "/api/plain", &[], b"").await;
+    assert_eq!(r.status, 200);
+    let text = r.text();
+    assert!(text.starts_with("GET /plain\n"), "{text}");
+    assert_eq!(seen_header(&text, "transfer-encoding"), None, "{text}");
+    assert_eq!(seen_header(&text, "content-length"), None, "{text}");
+}
+
+#[tokio::test]
+async fn a_body_sent_with_a_get_is_not_forwarded() {
+    let (up, _) = upstream().await;
+    let (_t, site) = front(&up, true).await;
+    for m in ["GET", "HEAD"] {
+        let r = raw(site.addr(), m, "/api/plain", &[], b"CANARY-BODY").await;
+        assert_eq!(r.status, 200, "{m}");
+        if m == "GET" {
+            let text = r.text();
+            assert!(text.starts_with("GET /plain\n"), "{text}");
+            assert!(!text.contains("CANARY-BODY"), "{text}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn upstream_status_and_headers_come_back_and_hop_by_hop_ones_do_not() {
     let (up, _) = upstream().await;
     let (_t, site) = front(&up, false).await;
