@@ -70,3 +70,28 @@ Base: main at `4e06e29`. Same method as above (one file per run, `--jobs 1`, `--
 A hand-applied check on the other side: dropping `Content-Length` and `Transfer-Encoding` for every method (the known-bad for the fix) did **not** fail `forwards_path_with_prefix_removed_query_method_and_body`: the HTTP client puts its own framing on a POST body, so the upstream still saw `content-length: 100000`. The POST assertion therefore guards the behaviour but does not tell this change apart; recorded as a survivor of that hand-applied change, not as a kill.
 
 The two `src/proxy.rs` timeouts, `decode` `+=` to `*=` (lines 281 and 284): an endless loop (the index stays 0). Unmutated baseline 53 s build and 37 s test; limit 300 s. Recorded as timeouts, **kill unconfirmed**, not counted as caught.
+
+## Run of 2026-12-21: the two `decode` timeouts at 900 s, and all of `src/acme.rs`
+
+Base: main at `4e06e29` (lane worktree), `cargo mutants --jobs 1`, `CARGO_TARGET_DIR` unset, each run through the build slot.
+
+`src/proxy.rs` `decode` (`--re 'proxy.rs:(281|284):' --timeout 900`; baseline 76 s build and 46 s test): 4 mutants, 2 caught (`+=` to `-=` at lines 281 and 284), 2 timeouts (`+=` to `*=` at lines 281 and 284). Same two as at 300 s: an endless loop (the index stays 0), so no assertion can catch them; recorded as timeouts, not as caught.
+
+`src/acme.rs` (whole file, `--timeout 300`; baseline 75 s build and 33 s test): 111 mutants, 55 caught, 41 unviable, **15 missed**, 0 timeouts. The earlier record covered 25 of these (the secret-store functions). Missed, by name; **no test has been written for them yet**:
+- `src/acme.rs:57:9: replace <impl fmt::Debug for Issued>::fmt -> fmt::Result with Ok(Default::default())`
+- `src/acme.rs:81:9: replace <impl fmt::Debug for Challenges>::fmt -> fmt::Result with Ok(Default::default())`
+- `src/acme.rs:92:9: replace Challenges::put_http with ()`
+- `src/acme.rs:96:9: replace Challenges::clear_http with ()`
+- `src/acme.rs:192:27: replace >= with < in CertInfo::not_after_time`
+- `src/acme.rs:193:24: replace + with - in CertInfo::not_after_time`
+- `src/acme.rs:452:5: replace restrict_dir -> Result<(), AcmeError> with Ok(())`
+- `src/acme.rs:487:17: replace && with || in restrict_dir`
+- `src/acme.rs:697:19: replace != with == in InstantAcme::run`
+- `src/acme.rs:867:27: replace match guard info.not_after > now_secs() with true in Core::first`
+- `src/acme.rs:867:42: replace > with >= in Core::first`
+- `src/acme.rs:912:9: replace Core::keep_renewed with ()`
+- `src/acme.rs:919:16: delete ! in Core::keep_renewed`
+- `src/acme.rs:926:43: replace == with != in Core::keep_renewed`
+- `src/acme.rs:929:31: replace * with / in Core::keep_renewed`
+
+Tests added on this branch for README statements that no test covered: `the_default_waits_are_the_ones_the_readme_states` (connect 5 s, response head 60 s, quiet body 60 s) and `the_default_body_limit_is_two_mib_as_the_readme_says` (exactly 2 MiB accepted, 2 MiB and one byte refused with `413`). Known-bad, applied by hand in a throwaway copy: the connect timeout changed to 6 s fails the first (`left: 6s right: 5s`); a site limited to 1 MiB fails the second (`exactly 2 MiB is accepted`, got `413`). The test helper's own cap on the request body it reads went from 1 MiB to 4 MiB so that it does not answer for the site.

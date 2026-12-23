@@ -295,6 +295,15 @@ fn decode(seg: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The README states these three numbers (connect 5 s, response head 60 s, quiet body 60 s).
+    #[test]
+    fn the_default_waits_are_the_ones_the_readme_states() {
+        let d = ProxyOptions::default();
+        assert_eq!(d.connect_timeout, Duration::from_secs(5));
+        assert_eq!(d.response_timeout, Duration::from_secs(60));
+        assert_eq!(d.idle_timeout, Duration::from_secs(60));
+    }
+
     #[test]
     fn dot_segments_are_found_raw_and_encoded() {
         for bad in [
