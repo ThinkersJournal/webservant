@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 - 2026-12-23 (allocated by pm-assist; tests and docs only, not breaking)
+
+- Tests and docs only; mutation record updated.
+
 ## 0.7.1 - 2026-12-21 (allocated by pm-assist; behaviour fix, not breaking)
 
 - HTTPAnt `~0.10.10` (was `~0.10.8`), SecretAnt 0.3.5 (was 0.3.0), and a full `cargo update` of the lockfile. No webservant API changed; the whole suite passes. `tests/read_while_save.rs` no longer fails on a loaded machine: it reads until the writer has done more than 20 saves (at most 90 seconds) instead of failing at 12. Not breaking.
