@@ -187,6 +187,11 @@ impl CertInfo {
         now >= self.not_after - lifetime / 3
     }
 
+    /// Whether the certificate is still valid at `now` (seconds since the epoch): its last second is not yet past.
+    pub(crate) fn valid_at(&self, now: i64) -> bool {
+        self.not_after > now
+    }
+
     /// The end of validity as a `SystemTime`.
     pub fn not_after_time(&self) -> SystemTime {
         if self.not_after >= 0 {
@@ -458,6 +463,20 @@ fn restrict_dir(dir: &Path) -> Result<(), AcmeError> {
     })
 }
 
+/// The user's SID from `whoami /user /fo csv /nh` output (`"DOMAIN\\user","S-1-5-21-..."`), or `None` if the last field is not a SID.
+#[cfg(windows)]
+fn sid_from_whoami(text: &str) -> Option<String> {
+    text.trim()
+        .rsplit(',')
+        .next()
+        .map(|f| f.trim().trim_matches('"').to_owned())
+        .filter(|s| {
+            s.starts_with("S-1-")
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S')
+        })
+}
+
 /// Remove the directory's inherited permissions and grant the current user (by SID, so no name lookup) full control, recursively. Uses the
 /// system's own `whoami.exe` and `icacls.exe` by full path, not whatever is first on `PATH`.
 #[cfg(windows)]
@@ -477,16 +496,7 @@ fn restrict_dir(dir: &Path) -> Result<(), AcmeError> {
         .output()
         .map_err(|e| fail(format!("cannot run whoami: {e}")))?;
     let text = String::from_utf8_lossy(&who.stdout).into_owned();
-    let sid = text
-        .trim()
-        .rsplit(',')
-        .next()
-        .map(|f| f.trim().trim_matches('"').to_owned())
-        .filter(|s| {
-            s.starts_with("S-1-")
-                && s.bytes()
-                    .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S')
-        })
+    let sid = sid_from_whoami(&text)
         .ok_or_else(|| fail("cannot read the current user's identifier".into()))?;
     let out = Command::new(system32.join("icacls.exe"))
         .arg(dir)
@@ -864,7 +874,7 @@ impl Core {
             // Due or past due: keep serving it and try to renew; if that fails and it has not expired, carry on with it.
             return match self.renew().await {
                 Ok(()) => Ok(()),
-                Err(e) if info.not_after > now_secs() => {
+                Err(e) if info.valid_at(now_secs()) => {
                     self.emit(AcmeEvent::RenewalFailed {
                         reason: e.to_string(),
                         retry_in: self.check_every,
@@ -1208,6 +1218,34 @@ mod small_tests {
         assert_eq!(at(1_000), UNIX_EPOCH + Duration::from_secs(1_000));
         assert_eq!(at(0), UNIX_EPOCH);
         assert_eq!(at(-5), UNIX_EPOCH);
+    }
+
+    #[test]
+    fn a_certificate_is_valid_until_its_end_second() {
+        let c = CertInfo {
+            not_before: 0,
+            not_after: 1_000,
+            issuer: String::new(),
+        };
+        assert!(c.valid_at(999));
+        assert!(
+            !c.valid_at(1_000),
+            "at the end second it is no longer valid"
+        );
+        assert!(!c.valid_at(1_001));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_a_sid_is_read_from_the_whoami_output() {
+        assert_eq!(
+            sid_from_whoami("\"PC\\me\",\"S-1-5-21-1-2-3-1001\"\r\n").as_deref(),
+            Some("S-1-5-21-1-2-3-1001")
+        );
+        // Digits and dashes alone are not a SID; nor is a SID-looking prefix with other characters after it.
+        assert_eq!(sid_from_whoami("\"PC\\me\",\"1234-5\""), None);
+        assert_eq!(sid_from_whoami("\"PC\\me\",\"S-1-5-x\""), None);
+        assert_eq!(sid_from_whoami(""), None);
     }
 }
 
