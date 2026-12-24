@@ -1,6 +1,6 @@
 [package]
 name = "webservant"
-version = "0.7.2"
+version = "0.7.3"
 edition = "2024"
 rust-version = "1.95"
 description = "A web server program and library: static files, a reverse proxy and automatic HTTPS certificates (ACME), on the Rust web library you choose (built on HTTPAnt)"
@@ -37,7 +37,7 @@ rcgen = "0.14.10"
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 tempfile = "3.27.0"
 time = "0.3.55"
-tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "net", "io-util", "test-util"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 
 [features]

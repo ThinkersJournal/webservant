@@ -77,7 +77,7 @@ Base: main at `4e06e29` (lane worktree), `cargo mutants --jobs 1`, `CARGO_TARGET
 
 `src/proxy.rs` `decode` (`--re 'proxy.rs:(281|284):' --timeout 900`; baseline 76 s build and 46 s test): 4 mutants, 2 caught (`+=` to `-=` at lines 281 and 284), 2 timeouts (`+=` to `*=` at lines 281 and 284). Same two as at 300 s: an endless loop (the index stays 0), so no assertion can catch them; recorded as timeouts, not as caught.
 
-`src/acme.rs` (whole file, `--timeout 300`; baseline 75 s build and 33 s test): 111 mutants, 55 caught, 41 unviable, **15 missed**, 0 timeouts. The earlier record covered 25 of these (the secret-store functions). Missed, by name; **no test has been written for them yet**:
+`src/acme.rs` (whole file, `--timeout 300`; baseline 75 s build and 33 s test): 111 mutants, 55 caught, 41 unviable, **15 missed**, 0 timeouts. The earlier record covered 25 of these (the secret-store functions). Missed, by name (no test existed for them at this run; tests were added afterwards, see the run of 2026-12-23 below):
 - `src/acme.rs:57:9: replace <impl fmt::Debug for Issued>::fmt -> fmt::Result with Ok(Default::default())`
 - `src/acme.rs:81:9: replace <impl fmt::Debug for Challenges>::fmt -> fmt::Result with Ok(Default::default())`
 - `src/acme.rs:92:9: replace Challenges::put_http with ()`
@@ -95,3 +95,20 @@ Base: main at `4e06e29` (lane worktree), `cargo mutants --jobs 1`, `CARGO_TARGET
 - `src/acme.rs:929:31: replace * with / in Core::keep_renewed`
 
 Tests added on this branch for README statements that no test covered: `the_default_waits_are_the_ones_the_readme_states` (connect 5 s, response head 60 s, quiet body 60 s) and `the_default_body_limit_is_two_mib_as_the_readme_says` (exactly 2 MiB accepted, 2 MiB and one byte refused with `413`). Known-bad, applied by hand in a throwaway copy: the connect timeout changed to 6 s fails the first (`left: 6s right: 5s`); a site limited to 1 MiB fails the second (`exactly 2 MiB is accepted`, got `413`). The test helper's own cap on the request body it reads went from 1 MiB to 4 MiB so that it does not answer for the site.
+
+## Run of 2026-12-23: `src/acme.rs` again, after tests for its misses
+
+Base: branch `lane/webservant-2026-12-21` at `43fedff` (main `0692320` plus the tests below, before the small helpers). `cargo mutants --jobs 1 --timeout 300 --file src/acme.rs`, `CARGO_TARGET_DIR` unset, through the build slot (mutation-run slot wait 13,211 s). `--list --file src/acme.rs` printed 111 mutants first (the same population as the run above). This run's mutants built in about 14 s and tested in 44 to 48 s.
+
+Result: 111 mutants, **67 caught, 41 unviable, 3 missed, 0 timeouts** (was 55 caught, 15 missed). The 12 now caught: the two `Debug` impls (57, 81), `put_http` and `clear_http` (92, 96), both mutants in `CertInfo::not_after_time` (192, 193), `InstantAcme::run` (697), the `first` match guard (867:27), and the four in `keep_renewed` (912, 919, 926, 929).
+
+Tests added for them, all in `src/acme.rs`: `small_tests` (Debug text and no key in it; a challenge is answered until cleared; the end of validity read as a time, including 0 and a negative value) and `core_tests`, which run `Core` against a certificate authority written for the test that can be told to fail, on tokio's paused clock: a stored certificate with time left is used without asking the authority; one due but not expired survives a failed renewal; an expired one is an error when renewal fails; failed renewals retry after 60, 120, 240 and 480 s; the wait stops doubling at an hour; the loop leaves a certificate alone until it is due and renews one that is. `lib acme::` after adding them: 17 passed, 0 failed.
+
+`src/acme.rs:697:19` (`!=` to `==` in `InstantAcme::run`) is caught by `tests/acme_pebble.rs`, which needs Docker. It ran here (Docker Desktop up; `pebble_issues_for_http01` passed in 10.8 s with no SKIPPED line). Why the earlier run did not catch it is not established.
+
+The three still missed at `43fedff`:
+- `src/acme.rs:452:5` (`restrict_dir` to `Ok(())`): this is the `#[cfg(unix)]` function. It is not compiled on this Windows machine, so no mutation run here can test it. `on_unix_the_store_directory_is_mode_0700` in `tests/acme_fake.rs` asserts mode 0700 and runs on the Linux CI job (`cargo test`, not a mutation run). It has not been mutation-tested on Linux.
+- `src/acme.rs:487:17` (`&&` to `||` in the Windows `restrict_dir`, the check that `whoami` printed a SID): targeted rerun queued, unconfirmed.
+- `src/acme.rs:867:42` (`>` to `>=` in `Core::first`, certificate not expired): targeted rerun queued, unconfirmed.
+
+For the last two, the check was moved into two functions that tests can call: `sid_from_whoami` and `CertInfo::valid_at`, with `only_a_sid_is_read_from_the_whoami_output` (digits and dashes alone, and `S-1-5-x`, are refused) and `a_certificate_is_valid_until_its_end_second` (not valid at the end second). Both pass (5 of 5 in `small_tests`). A targeted rerun of 24 mutants (`--re 'valid_at|sid_from_whoami|Core::first|restrict_dir'`) is waiting for a mutation slot; its counts go here when it prints.

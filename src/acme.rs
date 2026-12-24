@@ -187,6 +187,11 @@ impl CertInfo {
         now >= self.not_after - lifetime / 3
     }
 
+    /// Whether the certificate is still valid at `now` (seconds since the epoch): its last second is not yet past.
+    pub(crate) fn valid_at(&self, now: i64) -> bool {
+        self.not_after > now
+    }
+
     /// The end of validity as a `SystemTime`.
     pub fn not_after_time(&self) -> SystemTime {
         if self.not_after >= 0 {
@@ -458,6 +463,20 @@ fn restrict_dir(dir: &Path) -> Result<(), AcmeError> {
     })
 }
 
+/// The user's SID from `whoami /user /fo csv /nh` output (`"DOMAIN\\user","S-1-5-21-..."`), or `None` if the last field is not a SID.
+#[cfg(windows)]
+fn sid_from_whoami(text: &str) -> Option<String> {
+    text.trim()
+        .rsplit(',')
+        .next()
+        .map(|f| f.trim().trim_matches('"').to_owned())
+        .filter(|s| {
+            s.starts_with("S-1-")
+                && s.bytes()
+                    .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S')
+        })
+}
+
 /// Remove the directory's inherited permissions and grant the current user (by SID, so no name lookup) full control, recursively. Uses the
 /// system's own `whoami.exe` and `icacls.exe` by full path, not whatever is first on `PATH`.
 #[cfg(windows)]
@@ -477,16 +496,7 @@ fn restrict_dir(dir: &Path) -> Result<(), AcmeError> {
         .output()
         .map_err(|e| fail(format!("cannot run whoami: {e}")))?;
     let text = String::from_utf8_lossy(&who.stdout).into_owned();
-    let sid = text
-        .trim()
-        .rsplit(',')
-        .next()
-        .map(|f| f.trim().trim_matches('"').to_owned())
-        .filter(|s| {
-            s.starts_with("S-1-")
-                && s.bytes()
-                    .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S')
-        })
+    let sid = sid_from_whoami(&text)
         .ok_or_else(|| fail("cannot read the current user's identifier".into()))?;
     let out = Command::new(system32.join("icacls.exe"))
         .arg(dir)
@@ -864,7 +874,7 @@ impl Core {
             // Due or past due: keep serving it and try to renew; if that fails and it has not expired, carry on with it.
             return match self.renew().await {
                 Ok(()) => Ok(()),
-                Err(e) if info.not_after > now_secs() => {
+                Err(e) if info.valid_at(now_secs()) => {
                     self.emit(AcmeEvent::RenewalFailed {
                         reason: e.to_string(),
                         retry_in: self.check_every,
@@ -1159,5 +1169,297 @@ mod secret_tests {
         std::fs::create_dir_all(store.account_file(url)).unwrap();
         let err = store.load_account(url).err().expect("unreadable").0;
         assert!(err.contains("cannot read the stored account"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod small_tests {
+    use super::*;
+    use futures_util::FutureExt;
+
+    #[test]
+    fn debug_shows_the_fixed_text_and_never_the_key() {
+        let issued = Issued {
+            chain_pem: "CHAIN-CANARY".into(),
+            key_pem: "KEY-CANARY".into(),
+        };
+        assert_eq!(
+            format!("{issued:?}"),
+            "Issued { chain_pem: <pem>, key_pem: <redacted> }"
+        );
+        let c = Challenges::default();
+        c.put_http("tok", "TOKEN-CANARY");
+        assert_eq!(format!("{c:?}"), "Challenges { .. }");
+    }
+
+    #[test]
+    fn a_challenge_is_answered_until_it_is_cleared() {
+        let c = Arc::new(Challenges::default());
+        let r = HttpResponder(Arc::clone(&c));
+        let ask = |t: &str| r.key_authorization(t).now_or_never().unwrap();
+        assert_eq!(ask("tok"), None);
+        c.put_http("tok", "tok.thumb");
+        assert_eq!(ask("tok").as_deref(), Some("tok.thumb"));
+        assert_eq!(ask("other"), None);
+        c.clear_http("tok");
+        assert_eq!(ask("tok"), None);
+    }
+
+    #[test]
+    fn the_end_of_validity_is_read_as_a_time() {
+        let at = |n: i64| {
+            CertInfo {
+                not_before: 0,
+                not_after: n,
+                issuer: String::new(),
+            }
+            .not_after_time()
+        };
+        assert_eq!(at(1_000), UNIX_EPOCH + Duration::from_secs(1_000));
+        assert_eq!(at(0), UNIX_EPOCH);
+        assert_eq!(at(-5), UNIX_EPOCH);
+    }
+
+    #[test]
+    fn a_certificate_is_valid_until_its_end_second() {
+        let c = CertInfo {
+            not_before: 0,
+            not_after: 1_000,
+            issuer: String::new(),
+        };
+        assert!(c.valid_at(999));
+        assert!(
+            !c.valid_at(1_000),
+            "at the end second it is no longer valid"
+        );
+        assert!(!c.valid_at(1_001));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn only_a_sid_is_read_from_the_whoami_output() {
+        assert_eq!(
+            sid_from_whoami("\"PC\\me\",\"S-1-5-21-1-2-3-1001\"\r\n").as_deref(),
+            Some("S-1-5-21-1-2-3-1001")
+        );
+        // Digits and dashes alone are not a SID; nor is a SID-looking prefix with other characters after it.
+        assert_eq!(sid_from_whoami("\"PC\\me\",\"1234-5\""), None);
+        assert_eq!(sid_from_whoami("\"PC\\me\",\"S-1-5-x\""), None);
+        assert_eq!(sid_from_whoami(""), None);
+    }
+}
+
+#[cfg(test)]
+mod core_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    /// A certificate authority that issues self-signed certificates of a chosen age and lifetime, and can be told to fail.
+    struct Ca {
+        calls: AtomicUsize,
+        fail: AtomicBool,
+        age_days: i64,
+        lifetime_days: i64,
+    }
+
+    impl Ca {
+        fn new(age_days: i64, lifetime_days: i64, fail: bool) -> Arc<Self> {
+            Arc::new(Self {
+                calls: AtomicUsize::new(0),
+                fail: AtomicBool::new(fail),
+                age_days,
+                lifetime_days,
+            })
+        }
+        fn calls(&self) -> usize {
+            self.calls.load(Ordering::SeqCst)
+        }
+    }
+
+    fn issue(names: &[String], age_days: i64, lifetime_days: i64) -> Issued {
+        let mut params = rcgen::CertificateParams::new(names.to_vec()).unwrap();
+        let now = time::OffsetDateTime::now_utc();
+        params.not_before = now - time::Duration::days(age_days);
+        params.not_after = params.not_before + time::Duration::days(lifetime_days);
+        let key = rcgen::KeyPair::generate().unwrap();
+        let cert = params.self_signed(&key).unwrap();
+        Issued {
+            chain_pem: cert.pem(),
+            key_pem: key.serialize_pem(),
+        }
+    }
+
+    struct Handle(Arc<Ca>);
+
+    impl AcmeClient for Handle {
+        fn obtain<'a>(
+            &'a self,
+            names: &'a [String],
+            _c: &'a Challenges,
+            _k: ChallengeKind,
+        ) -> BoxFuture<'a, Result<Issued, AcmeError>> {
+            Box::pin(async move {
+                self.0.calls.fetch_add(1, Ordering::SeqCst);
+                if self.0.fail.load(Ordering::SeqCst) {
+                    return Err(AcmeError("the test authority is down".into()));
+                }
+                Ok(issue(names, self.0.age_days, self.0.lifetime_days))
+            })
+        }
+    }
+
+    const URL: &str = "https://ca.test/directory";
+
+    type Events = Arc<Mutex<Vec<AcmeEvent>>>;
+
+    fn core(ca: &Arc<Ca>, dir: &std::path::Path, check_every: Duration) -> (Arc<Core>, Events) {
+        let events: Events = Arc::default();
+        let log = events.clone();
+        let core = Core::new(CoreParams {
+            names: vec!["example.test".to_owned()],
+            kind: ChallengeKind::Http01,
+            directory_url: URL.to_owned(),
+            client: Box::new(Handle(ca.clone())),
+            store: Store::new(dir),
+            challenges: Arc::default(),
+            sink: Some(Arc::new(move |e: &AcmeEvent| {
+                log.lock().unwrap().push(e.clone())
+            })),
+            check_every,
+        });
+        (core, events)
+    }
+
+    fn store_a_certificate(dir: &std::path::Path, age_days: i64, lifetime_days: i64) {
+        let names = vec!["example.test".to_owned()];
+        Store::new(dir)
+            .save_cert(URL, &names, &issue(&names, age_days, lifetime_days))
+            .unwrap();
+    }
+
+    fn retry_times(events: &Events) -> Vec<Duration> {
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                AcmeEvent::RenewalFailed { retry_in, .. } => Some(*retry_in),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_stored_certificate_with_time_left_is_used_without_asking_the_authority() {
+        let tmp = tempfile::tempdir().unwrap();
+        store_a_certificate(tmp.path(), 1, 90);
+        let ca = Ca::new(0, 90, false);
+        let (core, events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        core.first().await.unwrap();
+        assert_eq!(ca.calls(), 0);
+        assert!(matches!(
+            events.lock().unwrap().as_slice(),
+            [AcmeEvent::Loaded { .. }]
+        ));
+        assert!(core.status().cert.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_stored_certificate_due_for_renewal_but_not_expired_survives_a_failed_renewal() {
+        let tmp = tempfile::tempdir().unwrap();
+        store_a_certificate(tmp.path(), 70, 90);
+        let ca = Ca::new(0, 90, true);
+        let (core, events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        core.first().await.unwrap();
+        assert_eq!(ca.calls(), 1, "a renewal was tried");
+        assert_eq!(retry_times(&events), vec![Duration::from_secs(300)]);
+        assert!(
+            core.status().cert.is_some(),
+            "the old certificate stays in service"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stored_certificate_that_has_expired_is_an_error_when_renewal_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        store_a_certificate(tmp.path(), 100, 90);
+        let ca = Ca::new(0, 90, true);
+        let (core, _events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        let err = core.first().await.unwrap_err();
+        assert!(
+            err.to_string().contains("the test authority is down"),
+            "{err}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_renewals_are_retried_after_a_minute_then_double_each_time() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ca = Ca::new(0, 90, true);
+        let (core, events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        let task = tokio::spawn(core.clone().keep_renewed());
+        // Tries at 300 s, then 60 s, 120 s, 240 s later; the next would be at 1200 s.
+        tokio::time::sleep(Duration::from_secs(1000)).await;
+        task.abort();
+        assert_eq!(
+            retry_times(&events),
+            [60, 120, 240, 480].map(Duration::from_secs)
+        );
+        assert_eq!(ca.calls(), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_retry_wait_stops_doubling_at_an_hour() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ca = Ca::new(0, 90, true);
+        let (core, events) = core(&ca, tmp.path(), Duration::from_secs(3000));
+        let task = tokio::spawn(core.clone().keep_renewed());
+        tokio::time::sleep(Duration::from_secs(
+            3000 + 60 + 120 + 240 + 480 + 960 + 1920 + 10,
+        ))
+        .await;
+        task.abort();
+        let waits = retry_times(&events);
+        assert_eq!(waits.last(), Some(&Duration::from_secs(3600)));
+        assert!(waits.iter().all(|w| *w <= Duration::from_secs(3600)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_loop_leaves_a_certificate_alone_until_it_is_due() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ca = Ca::new(1, 90, false);
+        let (core, _events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        core.first().await.unwrap();
+        assert_eq!(ca.calls(), 1);
+        let task = tokio::spawn(core.clone().keep_renewed());
+        tokio::time::sleep(Duration::from_secs(1000)).await;
+        task.abort();
+        assert_eq!(ca.calls(), 1, "nothing was due, so nothing was asked for");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_loop_renews_a_certificate_that_is_due() {
+        let tmp = tempfile::tempdir().unwrap();
+        store_a_certificate(tmp.path(), 70, 90);
+        let ca = Ca::new(0, 90, false);
+        let (core, events) = core(&ca, tmp.path(), Duration::from_secs(300));
+        // Put the due certificate in service without renewing it.
+        let stored = core.store.load_cert(URL, &core.names).unwrap();
+        core.put_in_service(&stored).unwrap();
+        let task = tokio::spawn(core.clone().keep_renewed());
+        tokio::time::sleep(Duration::from_secs(350)).await;
+        task.abort();
+        assert_eq!(ca.calls(), 1);
+        assert!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|e| matches!(e, AcmeEvent::Issued { .. }))
+        );
+        assert!(
+            !core.status().cert.unwrap().due(now_secs()),
+            "the new certificate replaced it"
+        );
     }
 }
