@@ -102,7 +102,9 @@ async fn both_tls_1_2_and_1_3_are_accepted() {
     let mut roots = rustls::RootCertStore::empty();
     roots.add(ck.cert.der().clone()).unwrap();
     for (label, version) in [("1.2", &rustls::version::TLS12), ("1.3", &rustls::version::TLS13)] {
-        let config = rustls::ClientConfig::builder_with_protocol_versions(&[version])
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_protocol_versions(&[version])
+            .unwrap()
             .with_root_certificates(roots.clone())
             .with_no_client_auth();
         let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
