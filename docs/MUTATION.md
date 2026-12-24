@@ -122,3 +122,9 @@ Source: a copy of main at `fce5be6` (0.7.3). Environment: the `rust:latest` Dock
 Caught: `src/acme.rs:457:5` (`restrict_dir` to `Ok(())`, the `#[cfg(unix)]` function). The test that fails under it is `on_unix_the_store_directory_is_mode_0700`; that is inferred from what it asserts, not read from the run's output, which names only the mutant.
 
 Missed: the five mutants in the Windows `restrict_dir` (`484:5`, `509:8`, `531:29`, `531:60`, `531:63`). That function is `#[cfg(windows)]` and is not compiled on Linux, so no test can reach it there. Those five are caught in the Windows run of 2026-12-23 above (22 of 24, the lone miss being the unix function). Between the two platforms every `restrict_dir` mutant is caught on the platform that compiles it.
+
+## `examples/hello.rs` has no mutation record, and cannot have one from cargo-mutants
+
+Read at `fce5be6` with cargo-mutants 27.1.0 (`cargo mutants --list`): `--file examples/hello.rs` lists **0** mutants; the control, `--file src/files.rs`, lists **75**, so the filter works and `hello.rs` is simply not a source it mutates. `cargo mutants --list-files` names the files it considers: `src/lib.rs`, `src/main.rs`, `src/acme.rs`, `src/error.rs`, `src/files.rs`, `src/proxy.rs`, `src/settings.rs`. No example and no test file is on it. The reason is not read from cargo-mutants' documentation; it is what the tool prints here (it takes the library and binary targets, not examples).
+
+What covers `examples/hello.rs` instead: CI runs it (it builds a site, fetches a file from it and stops, so a broken example fails the job), and `tests/card.rs` keeps the hub card's line range on the code the card means.
