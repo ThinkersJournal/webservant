@@ -28,6 +28,19 @@ To use it as a library: `cargo add webservant` and `cargo add tokio --features m
 [`examples/hello.rs`](https://github.com/ThinkersJournal/webservant/blob/main/examples/hello.rs), a version that serves a file, fetches it, checks it
 and stops by itself, so the example cannot go stale.
 
+More settings chain on the same builder, each with the name the command line has:
+
+```rust
+webservant::Site::new("localhost")
+    .files("./public")
+    .dotfiles(true)                          // --dotfiles
+    .proxy("/api", "http://127.0.0.1:3000")  // --proxy /api=http://127.0.0.1:3000
+    .max_body_bytes(5 * 1024 * 1024)         // --max-body
+    .bind("127.0.0.1:8080")                  // --bind
+    .serve()
+    .await
+```
+
 ## What this release does
 
 The list below is the detail; you do not need any of it to get started (the quickstart above is enough). Terms such as `ETag` or HTTP-01 are the
@@ -51,7 +64,7 @@ standard names of the mechanisms; skip them until you need them.
   with the prefix removed, next to the files (a proxy prefix is answered before a file at the same path). The client's `X-Forwarded-*` and `Forwarded` headers are dropped and replaced with what this server
   established, hop-by-hop headers stop here, bodies stream both ways, and an upstream that is down is a `502` (`504` on a timeout) that does not say
   where it is. WebSocket upgrades are refused with `501` in this release; only the common methods are forwarded. The timeouts (connect 5 s,
-  response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`), and the request body limit (2 MiB) is
+  response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`), and the request body limit (2 MiB; a larger body is refused with `413`) is
   `max_body_bytes` / `--max-body`: it applies to the whole site, so raise it for an upload endpoint knowing it raises it everywhere.
   `--proxy /=http://127.0.0.1:3000` (prefix `/` alone) makes your app answer everything else, with your files served first when they exist: a GET or
   HEAD for a file under `--files` comes from disk, anything else (another method, no such file, a directory with no `index.html`, a dotfile) goes to
@@ -75,7 +88,7 @@ standard names of the mechanisms; skip them until you need them.
 
 - **Configuration as data.** `Settings` (serde; a misspelled key is an error that names it) and `Site::from_settings` build the same site as the
   builder and the command line, so a settings system or a file in any serde format can drive it with no code. `configurant.toml` is the schema that lets
-  [ConfigurAnt](https://crates.io/crates/configurant) fill it (layering, required keys and ranges are checked there; tested with ConfigurAnt 0.15.0). Loaded that way, `WEBSERVANT_*` variables override the file and flags override both; the `webservant` program itself reads one environment variable, `WEBSERVANT_SECRET_PASSPHRASE` (see the SecretAnt store below), and no other.
+  [ConfigurAnt](https://crates.io/crates/configurant) fill it (layering, required keys and ranges are checked there; tested with ConfigurAnt 0.15.0). Loaded that way, `WEBSERVANT_*` variables override the file and flags override both; the `webservant` program itself reads one environment variable that carries a setting, `WEBSERVANT_SECRET_PASSPHRASE` (see the SecretAnt store below); apart from that it reads only the variables that name your user data directory (`LOCALAPPDATA` on Windows, `XDG_DATA_HOME` or `HOME` elsewhere) and, on Windows, `SystemRoot`.
 - **The web library is a setting.** Hyper by default; after `cargo add webservant --features axum` (or actix-web, poem, salvo, warp),
   `.adapter("axum")` picks another and nothing else changes. Without the feature, the error says to turn it on. With the poem feature, a response body stream that errors part way is ended as a complete response (HTTPAnt <= 0.9.5; fixed in HTTPAnt 0.9.6).
 - **Keys in a SecretAnt store (optional).** `Acme::secret_store(path, SecretUnlock)`, or `--secret-store FILE` with the passphrase in `WEBSERVANT_SECRET_PASSPHRASE` (or `--secret-store-os`), keeps the account key and the certificate's private key in an encrypted [SecretAnt](https://crates.io/crates/secretant) store you made beforehand with the `secretant` command line (webservant never creates the store; it adds its own two entries, `webservant/account/<directory URL>` and `webservant/cert-key/<directory URL>`, so you add no keys by hand), instead of files. `--secret-store-os` takes no value and opens the store with its OS wrap instead of a passphrase. The certificate chain and the names list stay files in the usual `--acme-store` directory (they are public). A store that is missing, or opened with the wrong passphrase, stops the start with an error that names the file, before a port is bound and before the CA is asked for anything. Keys already in plain files are not moved into the store: with a store, a new certificate is requested. A second open handle sees the file as of its open, so the service opens the store for each read and write and reopens before writing. **By design the service and the `secretant` command line must not both write the same store at once**: change it with the service stopped. With SecretAnt 0.2.28 a save keeps the store file in place; a read during a save succeeds (tested: 1889 reads, 57 saves, 0 failed), on Windows (`tests/read_while_save.rs`). Writing at the same time is still not supported. Run once on Windows (2026-12-19, secretant 0.2.28 command line, a store made with `secretant init --add-os`, a fake CA): the service, started through the library setting `SecretUnlock::Os` (the one the `--secret-store-os` flag selects; the flag itself was not typed), kept the certificate key in the store, and a restart reused it without asking the CA again; `secretant list --os` showed the entry while the service ran and after it stopped. The account key was not part of that run (the fake CA has none). Not run: `--secret-store-os` on macOS or Linux, a real CA with the secret store, writing to the store from the command line while the service runs (not supported).

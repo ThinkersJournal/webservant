@@ -123,6 +123,10 @@ Caught: `src/acme.rs:457:5` (`restrict_dir` to `Ok(())`, the `#[cfg(unix)]` func
 
 Missed: the five mutants in the Windows `restrict_dir` (`484:5`, `509:8`, `531:29`, `531:60`, `531:63`). That function is `#[cfg(windows)]` and is not compiled on Linux, so no test can reach it there. Those five are caught in the Windows run of 2026-12-23 above (22 of 24, the lone miss being the unix function). Between the two platforms every `restrict_dir` mutant is caught on the platform that compiles it. These results depend on the platform (`cfg`): the Windows `restrict_dir` mutants were caught on Windows only, at `926c60c`; the unix one was caught on Linux only, at `fce5be6`. Neither was caught on both. `487` and `867:42` were caught in the Windows run at `926c60c`.
 
+## Run of 2026-12-24: `Core::first` and `CertInfo::valid_at` on Linux
+
+Linux container (`rust:latest`, rustc 1.100.0, cargo-mutants 27.1.0), tree `0d3d723`: `cargo mutants --jobs 1 --timeout 300 --file src/acme.rs --re "Core::first|valid_at" -- --lib`. Unmutated baseline 114 s build and 58 s test (passed). **10 mutants: 9 caught, 1 unviable, 0 missed, 0 timeouts.** These functions are not `cfg`-gated, so this is the same code the Windows run measured at `926c60c` (caught there too); the `restrict_dir` mutants stay one platform each, as written above.
+
 ## `examples/hello.rs` has no mutation record, and cannot have one from cargo-mutants
 
 Read at `fce5be6` with cargo-mutants 27.1.0 (`cargo mutants --list`): `--file examples/hello.rs` lists **0** mutants: nothing to mutate; the control, `--file src/files.rs`, lists **75**, so the filter works and `hello.rs` is simply not a source it mutates. `cargo mutants --list-files` names the files it considers: `src/lib.rs`, `src/main.rs`, `src/acme.rs`, `src/error.rs`, `src/files.rs`, `src/proxy.rs`, `src/settings.rs`. No example and no test file is on it. The reason is not read from cargo-mutants' documentation; it is what the tool prints here (it takes the library and binary targets, not examples).
