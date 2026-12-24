@@ -2,7 +2,7 @@
 
 **Serve a folder of files as a website, on the Rust web library you choose.**
 
-> **Pre-release (0.x).** The newest version on crates.io, read on 2026-12-19, is 0.6.2 (the first published version was 0.4.4). Until 1.0 a breaking change bumps the second number (0.5 to 0.6), so pin it (`webservant = "0.6"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
+> **Pre-release (0.x).** The newest version on crates.io, read on 2026-12-24, is 0.7.0 (the first published version was 0.4.4). Until 1.0 a breaking change bumps the second number (0.6 to 0.7), so pin it (`webservant = "0.7"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
 
 ```rust
 #[tokio::main]
@@ -82,6 +82,8 @@ standard names of the mechanisms; skip them until you need them.
 - **Errors name the problem.** Messages say what went wrong and, where we know the fix (turn on a feature, free port 80, correct a key), what to do about it. Not every message has a fix to give.
 
 ## What it does not do yet
+
+WebServAnt has no handlers and no middleware of its own: it serves a folder and forwards paths to your application (`.proxy`). Routes, response headers you compute, and any check on who may see a page (a key, a login) belong in that application, which can use any web framework; this server sits in front of it.
 
 The TLS-ALPN-01 and DNS-01 challenges (and so wildcard certificates), issuing a certificate on demand for a name nobody configured, WebSocket forwarding (planned, not in this release), compression, directory listings and anything for visitors to sign in with are not in this release.
 The plan and the reasons are in [ROADMAP.md](https://github.com/ThinkersJournal/webservant/blob/main/ROADMAP.md) and [docs/DESIGN.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/DESIGN.md).
