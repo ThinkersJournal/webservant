@@ -76,3 +76,45 @@ async fn a_key_that_does_not_match_is_refused_without_printing_it() {
         "the key text reached an error"
     );
 }
+
+/// The README says TLS 1.2 and 1.3: a client allowed only one of them completes the handshake and reads the page.
+#[tokio::test]
+async fn both_tls_1_2_and_1_3_are_accepted() {
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("public");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("index.html"), "versions hello").unwrap();
+    let ck = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+    let (c, k) = (tmp.path().join("cert.pem"), tmp.path().join("key.pem"));
+    fs::write(&c, ck.cert.pem()).unwrap();
+    fs::write(&k, ck.signing_key.serialize_pem()).unwrap();
+    let site = Site::new("localhost")
+        .files(&root)
+        .bind("127.0.0.1:0")
+        .tls_pem_files(&c, &k)
+        .start()
+        .await
+        .unwrap();
+
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(ck.cert.der().clone()).unwrap();
+    for (label, version) in [("1.2", &rustls::version::TLS12), ("1.3", &rustls::version::TLS13)] {
+        let config = rustls::ClientConfig::builder_with_protocol_versions(&[version])
+            .with_root_certificates(roots.clone())
+            .with_no_client_auth();
+        let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
+        let tcp = tokio::net::TcpStream::connect(site.addr()).await.unwrap();
+        let name = rustls::pki_types::ServerName::try_from("localhost").unwrap();
+        let mut tls = connector.connect(name, tcp).await.unwrap_or_else(|e| panic!("TLS {label} was refused: {e}"));
+        let negotiated = tls.get_ref().1.protocol_version().unwrap();
+        assert_eq!(negotiated, version.version, "the connection must use TLS {label}");
+        tls.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.unwrap();
+        let mut out = String::new();
+        let _ = tls.read_to_string(&mut out).await;
+        assert!(out.contains("versions hello"), "TLS {label}: {out:?}");
+    }
+    site.shutdown().await.unwrap();
+}

@@ -850,3 +850,66 @@ async fn a_prefix_proxy_answers_before_a_file_of_the_same_path() {
         r.text()
     );
 }
+
+/// "Bodies stream both ways": the upstream sees the first part of a request body while the client has not yet sent the rest.
+#[tokio::test]
+async fn a_request_body_reaches_the_upstream_before_it_has_all_arrived() {
+    use std::time::Duration;
+    use tokio::net::TcpListener;
+
+    let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let up_addr = up.local_addr().unwrap();
+    let (first_tx, first_rx) = tokio::sync::oneshot::channel::<usize>();
+    let total = 100_000usize;
+    let upstream_task = tokio::spawn(async move {
+        let (mut s, _) = up.accept().await.unwrap();
+        let mut got = Vec::new();
+        let mut buf = [0u8; 8192];
+        let mut first_tx = Some(first_tx);
+        loop {
+            let n = s.read(&mut buf).await.unwrap_or(0);
+            if n == 0 {
+                break;
+            }
+            got.extend_from_slice(&buf[..n]);
+            if let Some(h) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+                let body = got.len() - (h + 4);
+                if body >= 1000
+                    && let Some(tx) = first_tx.take()
+                {
+                    let _ = tx.send(body);
+                }
+                if body >= total {
+                    let _ = s
+                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                        .await;
+                    break;
+                }
+            }
+        }
+    });
+    let site = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .proxy("/api", format!("http://{up_addr}"))
+        .start()
+        .await
+        .unwrap();
+
+    let mut c = TcpStream::connect(site.addr()).await.unwrap();
+    let head = format!(
+        "POST /api/up HTTP/1.1\r\nHost: front.test\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n"
+    );
+    c.write_all(head.as_bytes()).await.unwrap();
+    c.write_all(&vec![b'a'; 2000]).await.unwrap();
+    // The rest of the body is still unsent here. A proxy that buffers the whole body would show the upstream nothing.
+    let seen = tokio::time::timeout(Duration::from_secs(5), first_rx)
+        .await
+        .expect("the upstream saw none of the body while the client was still sending")
+        .unwrap();
+    assert!(seen >= 1000, "{seen}");
+    c.write_all(&vec![b'a'; total - 2000]).await.unwrap();
+    let mut out = Vec::new();
+    c.read_to_end(&mut out).await.unwrap();
+    assert!(String::from_utf8_lossy(&out).contains("200"), "{:?}", String::from_utf8_lossy(&out));
+    upstream_task.await.unwrap();
+}
