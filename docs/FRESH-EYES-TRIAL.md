@@ -193,4 +193,6 @@ Three fresh agents (Claude Sonnet for the first two, Haiku for the third; AI age
 
 **5c. A narrow check of the two edited places (Haiku, text only, no tools).** Given the pre-release line, the quickstart and "What it does not do yet". It stopped looking for a route or middleware method, put the access check in the application, and wrote `webservant = "0.7"`. Its two remaining guesses: the `.proxy` signature, and `cargo update -p webservant` for a newer 0.7.x. It asked whether a file at `/api/...` would be served in front of a proxy on `/api`. **Done:** the README now says a proxy prefix is answered before a file at the same path, and `a_prefix_proxy_answers_before_a_file_of_the_same_path` (`tests/proxy.rs`, with a control that serves the file when no proxy is configured) pins it.
 
+**5d. A second narrow check, on the proxy-first sentence (Haiku, text only, no tools).** It read the sentence correctly: with a proxy on `/api`, a request for `/api/secret.txt` goes to the application, which sees `/secret.txt`, and `public/readme.txt` answers `/readme.txt`. It noted that the sentence does not make the order a protection for a file. **Done:** nothing to change; the sentence states the order and no more.
+
 **What this run does not show.** One agent per question, none of them a person; 5c saw only excerpts; nothing about TLS, ACME or the command line was tried.
