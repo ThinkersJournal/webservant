@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 - 2026-12-24 (allocated by pm-assist; tests and two helper functions, not breaking)
+
+- Tests plus two behaviour-neutral helpers.
+
 ## 0.7.2 - 2026-12-23 (allocated by pm-assist; tests and docs only, not breaking)
 
 - Tests and docs only; mutation record updated.
