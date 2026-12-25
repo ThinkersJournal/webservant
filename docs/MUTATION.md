@@ -141,4 +141,4 @@ Missed, the same two as the run at `4e06e29`, both still argued equivalent and *
 - `src/files.rs:291:18`, `>` to `>=` in `serve_file`: it only changes whether a seek to offset 0 of a freshly opened file happens, and that seek gives the same bytes.
 - `src/files.rs:166:24`, `||` to `&&` in `Files::component_ok`: a `.` or `..` part passes the first check but the same function then refuses it at `part.ends_with('.')`, so the result is the same for every input (applied by hand earlier: the existing unit tests still pass).
 
-The tests added since that run (content types, no listing, no compression) did not change the count: they test behaviour that was already caught or not mutated.
+The totals are the same as at `4e06e29` (75, 66, 7, 2); why the new tests did not move them is not established.
