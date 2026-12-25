@@ -132,3 +132,13 @@ Linux container (`rust:latest`, rustc 1.100.0, cargo-mutants 27.1.0), tree `0d3d
 Read at `fce5be6` with cargo-mutants 27.1.0 (`cargo mutants --list`): `--file examples/hello.rs` lists **0** mutants: nothing to mutate; the control, `--file src/files.rs`, lists **75**, so the filter works and `hello.rs` is simply not a source it mutates. `cargo mutants --list-files` names the files it considers: `src/lib.rs`, `src/main.rs`, `src/acme.rs`, `src/error.rs`, `src/files.rs`, `src/proxy.rs`, `src/settings.rs`. No example and no test file is on it. The reason is not read from cargo-mutants' documentation; it is what the tool prints here (it takes the library and binary targets, not examples).
 
 What covers `examples/hello.rs` instead: CI runs it (it builds a site, fetches a file from it and stops, so a broken example fails the job), and `tests/card.rs` keeps the hub card's line range on the code the card means.
+
+## `src/files.rs` at `b5ef75c` (run of 2026-12-25)
+
+`cargo mutants --file src/files.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `b5ef75c` with its own `CARGO_TARGET_DIR`, through the build slot (wait 2602 s). `--list --file src/files.rs` printed 75 mutants first. Unmutated baseline: 120 s build, 35 s test, passed. **75 mutants: 66 caught, 7 unviable, 2 missed, 0 timeouts** (66 + 7 + 2 + 0 = 75; the output files hold 66, 7, 2 and 0 lines).
+
+Missed, the same two as the run at `4e06e29`, both still argued equivalent and **not proven**:
+- `src/files.rs:291:18`, `>` to `>=` in `serve_file`: it only changes whether a seek to offset 0 of a freshly opened file happens, and that seek gives the same bytes.
+- `src/files.rs:166:24`, `||` to `&&` in `Files::component_ok`: a `.` or `..` part passes the first check but the same function then refuses it at `part.ends_with('.')`, so the result is the same for every input (applied by hand earlier: the existing unit tests still pass).
+
+The tests added since that run (content types, no listing, no compression) did not change the count: they test behaviour that was already caught or not mutated.
