@@ -919,3 +919,52 @@ async fn a_request_body_reaches_the_upstream_before_it_has_all_arrived() {
     );
     upstream_task.await.unwrap();
 }
+
+#[tokio::test]
+async fn options_and_head_are_forwarded_with_their_own_method() {
+    let (up, calls) = upstream().await;
+    let (_t, site) = front(&up, false).await;
+    let r = raw(site.addr(), "OPTIONS", "/api/x", &[], b"").await;
+    assert_eq!(r.status, 200);
+    assert!(r.text().starts_with("OPTIONS /x\n"), "{}", r.text());
+    // A HEAD has no body to read the method from: the upstream's own count shows it arrived.
+    let before = calls.load(Ordering::SeqCst);
+    let r = raw(site.addr(), "HEAD", "/api/x", &[], b"").await;
+    assert_eq!(r.status, 200);
+    assert_eq!(calls.load(Ordering::SeqCst), before + 1);
+}
+
+/// An address that no host answers (TEST-NET-1, RFC 5737): a connection to it hangs until a timeout. On a machine with no route at all the
+/// connection fails at once instead, which is a 502 and says nothing about the timeout; the test then names that and stops.
+#[tokio::test]
+async fn a_connect_timeout_makes_a_504_and_not_a_hang() {
+    let dead: std::net::SocketAddr = "192.0.2.1:81".parse().unwrap();
+    let probe = tokio::time::timeout(Duration::from_millis(1500), TcpStream::connect(dead)).await;
+    if probe.is_ok() {
+        eprintln!(
+            "a_connect_timeout_makes_a_504_and_not_a_hang: this machine refuses {dead} at once ({probe:?}), so a connect timeout cannot be observed here"
+        );
+        return;
+    }
+    let site = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .proxy_with(
+            "/api",
+            format!("http://{dead}"),
+            ProxyOptions {
+                connect_timeout: Duration::from_secs(1),
+                ..Default::default()
+            },
+        )
+        .start()
+        .await
+        .unwrap();
+    let t = Instant::now();
+    let r = raw(site.addr(), "GET", "/api/x", &[], b"").await;
+    assert_eq!((r.status, r.text()), (504, "gateway timeout".into()));
+    assert!(
+        t.elapsed() < Duration::from_secs(4),
+        "the 504 came only after {:?}",
+        t.elapsed()
+    );
+}
