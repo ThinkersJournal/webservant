@@ -151,6 +151,9 @@ async fn upstream() -> (httpant::RunningServer, Arc<AtomicUsize>) {
         Method::PATCH,
         Method::DELETE,
         Method::OPTIONS,
+        // Methods the site does not route: if one is forwarded after all, this upstream answers it, so the test can tell.
+        Method::from_bytes(b"PROPFIND").unwrap(),
+        Method::TRACE,
     ] {
         s = s
             .route(m.clone(), "/", handler.clone())
