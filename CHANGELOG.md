@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.4 - 2026-12-25 (allocated by pm-assist; dependency updates and docs, not breaking)
 
 - Dependencies at their newest releases: SecretAnt 0.3.9 (was 0.3.5), tokio 1.55.0, http 1.6.0, bytes 1.12.2, instant-acme 0.8.6, x509-parser 0.18.1, serde 1.0.230, and in tests rcgen 0.14.12; the lockfile is updated to match. No webservant API changed.
 - The README says plainly that WebServAnt has no handlers or middleware of its own, and that a proxy prefix is answered before a file at the same path; its install line no longer names a registry version, and a test keeps its pin on the crate's `major.minor`.
