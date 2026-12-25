@@ -101,19 +101,32 @@ async fn both_tls_1_2_and_1_3_are_accepted() {
 
     let mut roots = rustls::RootCertStore::empty();
     roots.add(ck.cert.der().clone()).unwrap();
-    for (label, version) in [("1.2", &rustls::version::TLS12), ("1.3", &rustls::version::TLS13)] {
-        let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
-            .with_protocol_versions(&[version])
-            .unwrap()
-            .with_root_certificates(roots.clone())
-            .with_no_client_auth();
+    for (label, version) in [
+        ("1.2", &rustls::version::TLS12),
+        ("1.3", &rustls::version::TLS13),
+    ] {
+        let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_protocol_versions(&[version])
+        .unwrap()
+        .with_root_certificates(roots.clone())
+        .with_no_client_auth();
         let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
         let tcp = tokio::net::TcpStream::connect(site.addr()).await.unwrap();
         let name = rustls::pki_types::ServerName::try_from("localhost").unwrap();
-        let mut tls = connector.connect(name, tcp).await.unwrap_or_else(|e| panic!("TLS {label} was refused: {e}"));
+        let mut tls = connector
+            .connect(name, tcp)
+            .await
+            .unwrap_or_else(|e| panic!("TLS {label} was refused: {e}"));
         let negotiated = tls.get_ref().1.protocol_version().unwrap();
-        assert_eq!(negotiated, version.version, "the connection must use TLS {label}");
-        tls.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").await.unwrap();
+        assert_eq!(
+            negotiated, version.version,
+            "the connection must use TLS {label}"
+        );
+        tls.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await
+            .unwrap();
         let mut out = String::new();
         let _ = tls.read_to_string(&mut out).await;
         assert!(out.contains("versions hello"), "TLS {label}: {out:?}");

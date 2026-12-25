@@ -881,7 +881,9 @@ async fn a_request_body_reaches_the_upstream_before_it_has_all_arrived() {
                 }
                 if body >= total {
                     let _ = s
-                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                        )
                         .await;
                     break;
                 }
@@ -910,6 +912,10 @@ async fn a_request_body_reaches_the_upstream_before_it_has_all_arrived() {
     c.write_all(&vec![b'a'; total - 2000]).await.unwrap();
     let mut out = Vec::new();
     c.read_to_end(&mut out).await.unwrap();
-    assert!(String::from_utf8_lossy(&out).contains("200"), "{:?}", String::from_utf8_lossy(&out));
+    assert!(
+        String::from_utf8_lossy(&out).contains("200"),
+        "{:?}",
+        String::from_utf8_lossy(&out)
+    );
     upstream_task.await.unwrap();
 }

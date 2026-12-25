@@ -21,7 +21,10 @@ async fn exchange(addr: std::net::SocketAddr, head: &str, body: &[u8]) -> String
 #[test]
 fn the_default_address_is_this_machine_only_on_port_8080() {
     let addr: std::net::SocketAddr = webservant::DEFAULT_BIND.parse().unwrap();
-    assert!(addr.ip().is_loopback(), "the default must not be exposed: {addr}");
+    assert!(
+        addr.ip().is_loopback(),
+        "the default must not be exposed: {addr}"
+    );
     assert_eq!(addr.port(), 8080);
 }
 
@@ -43,7 +46,10 @@ async fn the_body_limit_applies_to_a_site_with_no_proxy() {
     );
     let reply = exchange(site.addr(), &head, &body).await;
     let status = reply.split_whitespace().nth(1).unwrap_or("");
-    assert_eq!(status, "413", "an oversized body is refused on any path: {reply:?}");
+    assert_eq!(
+        status, "413",
+        "an oversized body is refused on any path: {reply:?}"
+    );
     site.shutdown().await.unwrap();
 }
 
@@ -97,10 +103,15 @@ async fn the_plain_port_redirects_to_https() {
     )
     .await;
     let status: u16 = reply.split_whitespace().nth(1).unwrap().parse().unwrap();
-    assert!((300..400).contains(&status), "expected a redirect: {reply:?}");
+    assert!(
+        (300..400).contains(&status),
+        "expected a redirect: {reply:?}"
+    );
     let want = format!("https://localhost:{https_port}/page?x=1");
     assert!(
-        reply.lines().any(|l| l.to_ascii_lowercase().starts_with("location:") && l.contains(&want)),
+        reply
+            .lines()
+            .any(|l| l.to_ascii_lowercase().starts_with("location:") && l.contains(&want)),
         "the Location must be {want}: {reply:?}"
     );
     site.shutdown().await.unwrap();
@@ -126,12 +137,24 @@ fn the_readme_names_every_environment_variable_the_source_reads() {
             }
         }
     }
-    let want: std::collections::BTreeSet<String> = ["HOME", "LOCALAPPDATA", "SystemRoot", "WEBSERVANT_SECRET_PASSPHRASE", "XDG_DATA_HOME"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-    assert_eq!(seen, want, "the source reads a different set of variables; update the README sentence and this list");
+    let want: std::collections::BTreeSet<String> = [
+        "HOME",
+        "LOCALAPPDATA",
+        "SystemRoot",
+        "WEBSERVANT_SECRET_PASSPHRASE",
+        "XDG_DATA_HOME",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(
+        seen, want,
+        "the source reads a different set of variables; update the README sentence and this list"
+    );
     for name in &want {
-        assert!(readme.contains(&format!("`{name}`")), "the README must name `{name}`");
+        assert!(
+            readme.contains(&format!("`{name}`")),
+            "the README must name `{name}`"
+        );
     }
 }
