@@ -25,5 +25,5 @@ made the test fail by name; "red-first not shown" means the test passes but no s
 | 63 | one environment variable | fixed in the README and tested, red-first | `readme_claims::the_readme_names_every_environment_variable_the_source_reads` |
 | 71 | keys already in plain files are not moved | tested, red-first | `secret_store::keys_already_in_plain_files_are_not_moved_into_the_store` |
 | 77, 78 | no handlers; no TLS-ALPN-01, DNS-01 or wildcard | UNTESTED | absence claims. |
-| 81 | no compression | tested, red-first not shown | `files::a_file_is_sent_as_it_is_whatever_the_client_accepts` |
-| 82 | no directory listings | tested, red-first not shown | `files::a_directory_with_no_index_is_not_listed` |
+| 81 | no compression | tested, red-first (the break adds a `content-encoding: gzip` header; the body is not really compressed, so this shows the test catches an encoding header, not real compression) | `files::a_file_is_sent_as_it_is_whatever_the_client_accepts` |
+| 82 | no directory listings | tested, red-first | `files::a_directory_with_no_index_is_not_listed` |
