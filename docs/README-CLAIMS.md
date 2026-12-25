@@ -9,7 +9,7 @@ made the test fail by name; "red-first not shown" means the test passes but no s
 | 3 | the three-line `serve().await` program | UNTESTED | `serve()` never returns, so a test needs a spawned task and a known port; the example uses `start()`. Only the error path of `serve()` is tested. |
 | 4, 5 | serves on `127.0.0.1:8080`, this machine only | tested, red-first | `readme_claims::the_default_address_is_this_machine_only_on_port_8080` |
 | 9 | the Rust version prints nothing; the command prints one line | WEAK | `signal.rs` asserts only that the first line starts with `serving http://`. |
-| 13 | `Content-Type` | tested, red-first not shown until the ticket prints | `files::content_types_follow_the_extension_and_text_says_utf_8` (html, css, json, png, unknown) |
+| 13 | `Content-Type` | tested, red-first | `files::content_types_follow_the_extension_and_text_says_utf_8` (html, css, json, png, unknown) |
 | 19 | `400` for the refused path spellings | WEAK | the test accepts 400 or 404 for each target. |
 | 25 | TLS 1.2 and 1.3 | tested, red-first (TLS off, not a version restriction: versions are HTTPAnt's) | `tls::both_tls_1_2_and_1_3_are_accepted` |
 | 28 | the challenge answered on port 80 | NOT RUNNABLE here | Pebble validates on port 5002; port 80 needs a privileged bind (see `CANNOT-RUN-ON-GITHUB.md`). |
