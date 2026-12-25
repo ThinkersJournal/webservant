@@ -812,3 +812,41 @@ async fn two_proxies_at_the_root_are_refused() {
         .unwrap_err();
     assert!(e.to_string().contains("only one proxy at `/`"), "{e}");
 }
+
+#[tokio::test]
+async fn a_prefix_proxy_answers_before_a_file_of_the_same_path() {
+    let (up, _) = upstream().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("public");
+    fs::create_dir_all(root.join("api")).unwrap();
+    fs::write(root.join("api").join("secret.txt"), "FILE ON DISK").unwrap();
+
+    // The control: with no proxy, the same request is answered from the file, so the folder really holds it.
+    let plain = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .files(&root)
+        .start()
+        .await
+        .unwrap();
+    assert_eq!(
+        raw(plain.addr(), "GET", "/api/secret.txt", &[], b"")
+            .await
+            .text(),
+        "FILE ON DISK"
+    );
+
+    let site = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .files(&root)
+        .proxy("/api", format!("http://{}", up.addr()))
+        .start()
+        .await
+        .unwrap();
+    let r = raw(site.addr(), "GET", "/api/secret.txt", &[], b"").await;
+    assert_eq!(r.status, 200);
+    assert!(
+        r.text().starts_with("GET /secret.txt\n"),
+        "the upstream answers, not the file: {}",
+        r.text()
+    );
+}

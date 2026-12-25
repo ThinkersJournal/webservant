@@ -2,7 +2,7 @@
 
 **Serve a folder of files as a website, on the Rust web library you choose.**
 
-> **Pre-release (0.x).** The newest version on crates.io, read on 2026-12-19, is 0.6.2 (the first published version was 0.4.4). Until 1.0 a breaking change bumps the second number (0.5 to 0.6), so pin it (`webservant = "0.6"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
+> **Pre-release (0.x).** Until 1.0 a breaking change bumps the second number (0.6 to 0.7), so pin the newest release of the line you want (`webservant = "0.7"`) and read the [changelog](https://github.com/ThinkersJournal/webservant/blob/main/CHANGELOG.md) before upgrading. Every Let's Encrypt staging run so far was done by an AI agent, not a person, and production has never been run. What has not been run yet is listed in [docs/FRESH-EYES-TRIAL.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/FRESH-EYES-TRIAL.md).
 
 ```rust
 #[tokio::main]
@@ -48,7 +48,7 @@ standard names of the mechanisms; skip them until you need them.
   which step failed; the site never falls back to plain HTTP. The account and certificates are kept in your user data directory (private keys: made readable by you alone, mode 0700 on Unix and
   an `icacls`-restricted ACL on Windows, before anything is written; `--acme-store DIR` to choose another).
 - **Reverse proxy.** `.proxy("/api", "http://127.0.0.1:3000")` (or `--proxy /api=http://127.0.0.1:3000`, repeatable) sends `/api/...` to your app
-  with the prefix removed, next to the files. The client's `X-Forwarded-*` and `Forwarded` headers are dropped and replaced with what this server
+  with the prefix removed, next to the files (a proxy prefix is answered before a file at the same path). The client's `X-Forwarded-*` and `Forwarded` headers are dropped and replaced with what this server
   established, hop-by-hop headers stop here, bodies stream both ways, and an upstream that is down is a `502` (`504` on a timeout) that does not say
   where it is. WebSocket upgrades are refused with `501` in this release; only the common methods are forwarded. The timeouts (connect 5 s,
   response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`), and the request body limit (2 MiB) is
@@ -82,6 +82,8 @@ standard names of the mechanisms; skip them until you need them.
 - **Errors name the problem.** Messages say what went wrong and, where we know the fix (turn on a feature, free port 80, correct a key), what to do about it. Not every message has a fix to give.
 
 ## What it does not do yet
+
+WebServAnt has no handlers and no middleware of its own: it serves a folder and forwards paths to your application (`.proxy`). Routes, response headers you compute, and any check on who may see a page (a key, a login) belong in that application, which can use any web framework; this server sits in front of it.
 
 The TLS-ALPN-01 and DNS-01 challenges (and so wildcard certificates), issuing a certificate on demand for a name nobody configured, WebSocket forwarding (planned, not in this release), compression, directory listings and anything for visitors to sign in with are not in this release.
 The plan and the reasons are in [ROADMAP.md](https://github.com/ThinkersJournal/webservant/blob/main/ROADMAP.md) and [docs/DESIGN.md](https://github.com/ThinkersJournal/webservant/blob/main/docs/DESIGN.md).

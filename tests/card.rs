@@ -41,3 +41,16 @@ fn the_card_shows_the_running_example() {
     );
     assert!(root("README.md").contains("examples/hello.rs"));
 }
+
+/// The README's pin is the crate's own `major.minor`, so a breaking release cannot leave the README telling readers to pin the old line.
+#[test]
+fn the_readme_pins_the_current_minor_version() {
+    let version = env!("CARGO_PKG_VERSION");
+    let mut parts = version.split('.');
+    let (major, minor) = (parts.next().unwrap(), parts.next().unwrap());
+    let pin = format!("webservant = \"{major}.{minor}\"");
+    assert!(
+        root("README.md").contains(&pin),
+        "the README must tell readers to pin `{pin}` (the crate is {version})"
+    );
+}
