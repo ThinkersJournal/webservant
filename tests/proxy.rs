@@ -968,3 +968,25 @@ async fn a_connect_timeout_makes_a_504_and_not_a_hang() {
         t.elapsed()
     );
 }
+
+#[tokio::test]
+async fn a_method_outside_the_common_seven_is_refused_and_never_reaches_the_upstream() {
+    let (up, calls) = upstream().await;
+    let (_t, site) = front(&up, false).await;
+    let before = calls.load(Ordering::SeqCst);
+    for m in ["PROPFIND", "TRACE"] {
+        let r = raw(site.addr(), m, "/api/x", &[], b"").await;
+        eprintln!("{m} /api/x answered {}", r.status);
+        assert!(
+            matches!(r.status, 404 | 405 | 501),
+            "{m} was answered {}: {}",
+            r.status,
+            r.text()
+        );
+    }
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        before,
+        "an unusual method reached the upstream"
+    );
+}
