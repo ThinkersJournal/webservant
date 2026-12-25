@@ -44,7 +44,11 @@ async fn the_program_serves_the_site_in_its_config_file() {
 async fn a_relative_path_in_the_file_is_relative_to_where_the_program_runs() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir(dir.path().join("public")).unwrap();
-    std::fs::write(dir.path().join("public/index.html"), "from the run directory").unwrap();
+    std::fs::write(
+        dir.path().join("public/index.html"),
+        "from the run directory",
+    )
+    .unwrap();
     std::fs::create_dir(dir.path().join("conf")).unwrap();
     std::fs::write(
         dir.path().join("conf/site.toml"),
@@ -71,5 +75,9 @@ async fn a_relative_path_in_the_file_is_relative_to_where_the_program_runs() {
     };
     child.kill().unwrap();
     child.wait().unwrap();
-    assert_eq!(got.as_deref(), Some("from the run directory"), "first line: {line}");
+    assert_eq!(
+        got.as_deref(),
+        Some("from the run directory"),
+        "first line: {line}"
+    );
 }
