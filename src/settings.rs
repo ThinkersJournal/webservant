@@ -81,7 +81,7 @@ pub struct ProxyRoute {
     pub prefix: String,
     /// The app, such as `http://127.0.0.1:3000`.
     pub upstream: String,
-    /// Seconds allowed to open a connection to the app (default 5).
+    /// Seconds allowed to open a connection to the app, up to the operating system's own connect limit; a larger value is ended by the OS first (measured: about 21 s on Windows; Linux not run). Default 5.
     pub connect_timeout_secs: Option<u64>,
     /// Seconds allowed for the app's response head (default 60); past it the answer is `504`.
     pub response_timeout_secs: Option<u64>,

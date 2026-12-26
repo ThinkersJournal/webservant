@@ -39,7 +39,7 @@ const FORWARDING: [&str; 4] = [
 /// How long a proxy waits. Every value is finite; zero is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProxyOptions {
-    /// To open a connection to the upstream (default 5 s).
+    /// The wait to open a connection, up to the operating system's own connect limit; a larger value is ended by the OS first (measured: about 21 s on Windows; Linux not run). Default 5 s.
     pub connect_timeout: Duration,
     /// For the upstream's response head after the request was sent (default 60 s); past it the answer is `504`.
     pub response_timeout: Duration,
