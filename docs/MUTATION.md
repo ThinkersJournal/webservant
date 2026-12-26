@@ -152,3 +152,5 @@ The two timeouts are not catches:
 - `src/proxy.rs:288:15`, `+=` to `*=` in `decode` (`i += 1` for any other byte).
 
 Mechanism, read from the code and not measured separately: `i` starts at 0, and `0 * 3` and `0 * 1` are 0, so under either mutant the loop never moves past its first byte and `out.push` runs without end. The test run hangs and the 300 s timeout ends it; no assertion can fail, because the function never returns. They stay recorded as timeouts. Whether a test that bounds `decode` by time would be worth having is not decided.
+
+Rerun of only these two (`--re 'replace \+= with \*= in decode'`, `--timeout 300`, same settings, a copy at `ff09819`, whose code is that of `4fbd858`; build-slot wait 331 s): `--list` printed exactly the two mutants first. Unmutated baseline 152 s build and 42 s test, passed. Both timed out again at 300 s, 7.1 times the baseline test time: 2 mutants, 2 timeouts. Classification: **detected by hang** for both: the baseline never hangs, and the mutant does, for the reason read from the code above. This is a detection by the harness's timeout and not by a failed assertion, so these two stay counted as timeouts, not as caught.
