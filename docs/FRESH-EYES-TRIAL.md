@@ -204,7 +204,7 @@ One fresh agent (Claude Sonnet; an AI agent, not a person), given only the READM
 **Worked:** with flags and with `--config`, all five requests behaved as the README says (200, 200 as `text/css`, 404, the proxied request arriving as `GET /ping` with the prefix removed, the body intact).
 
 **Gaps hit (2):**
-1. The config-file example had no `proxy`, so the agent guessed `proxy = [{ prefix = "/api", upstream = "..." }]`; the guess was right. **Done:** the example in the README now has that line, and `the_readme_config_file_example_parses_and_has_its_proxy_entry` (`tests/readme_claims.rs`) parses the README's `toml` block as `Settings` and builds a site from it.
+1. The config-file example had no `proxy`, so the agent guessed `proxy = [{ prefix = "/api", upstream = "..." }]`; the guess was right. **Done:** the example in the README now has that line, and `the_readme_config_file_example_parses_and_has_its_proxy_entry` (`tests/readme_claims.rs`) parses the README's `toml` block as `Settings` and builds a site from it. Red first: with the `proxy` line deleted from the README in a throwaway copy (applied by hand, not by cargo-mutants), that test fails by name (`assertion left == right failed`, `tests/readme_claims.rs:174`); with the line present it passes.
 2. In Git Bash on Windows the shell rewrote `--proxy /api=http://...` into a Windows path and the program refused it (its message was clear); `export MSYS_NO_PATHCONV=1` fixed it. **Done:** one sentence in the README. A hand check only; no test.
 
 **Not changed:** the agent found the sentence "prints nothing while it runs (that is success); the command prints one `serving ...` line" confusing; its behaviour matched it.
