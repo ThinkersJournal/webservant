@@ -225,3 +225,13 @@ One fresh agent (Claude Sonnet; an AI agent, not a person), the same task as run
 **Stop rule (set by the PM): 0 verified gaps, or two equal counts with a reason.** Counts by run on this task: run 6 = 2, run 7 = 0. Met by the zero.
 
 **What this run does not show.** One agent, not a person; plain HTTP only; Windows with Git Bash; the same task twice, so it says nothing about other tasks (run 5a to 5d covered a library task).
+
+## Run 8, 2026-12-26: the README on a library task, at `659f8d9`
+
+One fresh agent (Claude Sonnet; an AI agent, not a person), given only the README at `659f8d9` (the README of `eef475b` is the same text), as a library user: a program that serves `./public`, forwards `/api` to an upstream it wrote, refuses a body over 1 KiB with `413`, and answers `502` when the upstream is down. It depended on the crate by path (crates.io has only 0.7.0) and built once. Model output, condensed.
+
+**Worked first time, all five checks:** the README's second example compiled unchanged with `.max_body_bytes(1024)` added; `GET /` 200; `GET /api/ping` 200 with the prefix removed; a 100-byte POST 200; a 2000-byte POST 413; after the upstream was stopped, `GET /api/ping` 502 with the body `bad gateway` (no upstream address in it, as the README says).
+
+**Verified README gaps hit: 0.** Counts by run on the library and command-line tasks: run 5a (library, a route-and-middleware task the crate does not do) failed on a missing statement, since fixed; run 6 (command line) 2; run 7 (command line, fixed README) 0; run 8 (library) 0. The agent's guesses, none of which blocked it and none of which it tested further: that `Site::new("localhost")` is right for plain local use (the second example uses it), that `bind` takes a `&str`, that `1024` means 1 KiB inclusive (no boundary sizes tried), that `./public` resolves against the current directory (the README says so only under the config file), and how a library server is stopped other than by Ctrl-C (it killed the process). These are guesses, not hit gaps.
+
+**What this run does not show.** One agent, not a person; plain HTTP only; a path dependency, not the published crate; Windows.
