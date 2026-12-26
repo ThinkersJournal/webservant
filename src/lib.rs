@@ -801,3 +801,39 @@ mod tests {
         assert_eq!(format!("{sink:?}"), "TlsSink");
     }
 }
+
+/// README claims 77 and 78, the handler half: `Site` has no route, handler or middleware API (it serves a folder and proxies; the README says
+/// routes, computed headers and access checks belong in the proxied application). Each name below was guessed by a reader in trial run 5a and
+/// does not exist; `E0599` is "no method named", so a block does not go green for some other compile error. A method added under one of these names
+/// turns the matching block red. The last block is the control: it compiles, so the compile_fail blocks are not failing for a broken setup.
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").route("/a", "b");
+/// ```
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").handler("/a", "b");
+/// ```
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").middleware("/a", "b");
+/// ```
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").layer("/a", "b");
+/// ```
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").fallback("/a", "b");
+/// ```
+///
+/// ```compile_fail,E0599
+/// webservant::Site::new("x").service("/a", "b");
+/// ```
+///
+/// ```
+/// webservant::Site::new("x").files(".");
+/// ```
+#[cfg(doctest)]
+#[allow(dead_code)]
+struct NoHandlerApi;
