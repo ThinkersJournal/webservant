@@ -177,3 +177,63 @@ fn right_pass() -> String {
 fn wrong_pass() -> String {
     ["wrong", "pass", "5d1f"].join("-")
 }
+
+/// "Keys already in plain files are not moved into the store: with a store, a new certificate is requested."
+#[tokio::test]
+async fn keys_already_in_plain_files_are_not_moved_into_the_store() {
+    let tmp = tempfile::tempdir().unwrap();
+    let secrets = tmp.path().join("keys.secrets");
+    let pass = &right_pass();
+    FileStore::create_with_params(
+        &secrets,
+        &SecretValue::from_string(pass.into()),
+        KdfParams {
+            m_kib: 8,
+            t: 1,
+            p: 1,
+        },
+    )
+    .unwrap();
+    let ca = FakeCa::default();
+
+    // First: the same store directory, with no secret store, so the key is a plain file.
+    let root = tmp.path().join("public");
+    fs::create_dir_all(&root).unwrap();
+    let plain = Site::new("localhost")
+        .files(&root)
+        .bind("127.0.0.1:0")
+        .http_bind("127.0.0.1:0")
+        .acme(
+            Acme::new("me@example.test")
+                .store(tmp.path().join("store"))
+                .client(ca.clone())
+                .check_every(Duration::from_secs(3600)),
+        )
+        .start()
+        .await
+        .unwrap();
+    plain.shutdown().await.unwrap();
+    assert_eq!(ca.calls.load(Ordering::SeqCst), 1);
+    let before = walk(&tmp.path().join("store"));
+    assert!(before.iter().any(|f| f.ends_with("key.pem")), "{before:?}");
+
+    // Then: the secret store over that directory asks the CA again, and the key goes into the store.
+    let with_store = site(tmp.path(), &secrets, pass, ca.clone())
+        .start()
+        .await
+        .unwrap();
+    with_store.shutdown().await.unwrap();
+    assert_eq!(
+        ca.calls.load(Ordering::SeqCst),
+        2,
+        "a new certificate is requested; the plain key is not reused"
+    );
+    let store = FileStore::open(&secrets, &SecretValue::from_string(pass.into())).unwrap();
+    assert!(
+        store
+            .list()
+            .iter()
+            .any(|n| n.starts_with("webservant/cert-key/")),
+        "the new key is in the store"
+    );
+}

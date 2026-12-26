@@ -123,8 +123,22 @@ Caught: `src/acme.rs:457:5` (`restrict_dir` to `Ok(())`, the `#[cfg(unix)]` func
 
 Missed: the five mutants in the Windows `restrict_dir` (`484:5`, `509:8`, `531:29`, `531:60`, `531:63`). That function is `#[cfg(windows)]` and is not compiled on Linux, so no test can reach it there. Those five are caught in the Windows run of 2026-12-23 above (22 of 24, the lone miss being the unix function). Between the two platforms every `restrict_dir` mutant is caught on the platform that compiles it. These results depend on the platform (`cfg`): the Windows `restrict_dir` mutants were caught on Windows only, at `926c60c`; the unix one was caught on Linux only, at `fce5be6`. Neither was caught on both. `487` and `867:42` were caught in the Windows run at `926c60c`.
 
+## Run of 2026-12-24: `Core::first` and `CertInfo::valid_at` on Linux
+
+Linux container (`rust:latest`, rustc 1.100.0, cargo-mutants 27.1.0), tree `0d3d723`: `cargo mutants --jobs 1 --timeout 300 --file src/acme.rs --re "Core::first|valid_at" -- --lib`. Unmutated baseline 114 s build and 58 s test (passed). **10 mutants: 9 caught, 1 unviable, 0 missed, 0 timeouts.** These functions are not `cfg`-gated, so this is the same code the Windows run measured at `926c60c` (caught there too); the `restrict_dir` mutants stay one platform each, as written above.
+
 ## `examples/hello.rs` has no mutation record, and cannot have one from cargo-mutants
 
 Read at `fce5be6` with cargo-mutants 27.1.0 (`cargo mutants --list`): `--file examples/hello.rs` lists **0** mutants: nothing to mutate; the control, `--file src/files.rs`, lists **75**, so the filter works and `hello.rs` is simply not a source it mutates. `cargo mutants --list-files` names the files it considers: `src/lib.rs`, `src/main.rs`, `src/acme.rs`, `src/error.rs`, `src/files.rs`, `src/proxy.rs`, `src/settings.rs`. No example and no test file is on it. The reason is not read from cargo-mutants' documentation; it is what the tool prints here (it takes the library and binary targets, not examples).
 
 What covers `examples/hello.rs` instead: CI runs it (it builds a site, fetches a file from it and stops, so a broken example fails the job), and `tests/card.rs` keeps the hub card's line range on the code the card means.
+
+## `src/files.rs` at `b5ef75c` (run of 2026-12-25)
+
+`cargo mutants --file src/files.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `b5ef75c` with its own `CARGO_TARGET_DIR`, through the build slot (wait 2602 s). `--list --file src/files.rs` printed 75 mutants first. Unmutated baseline: 120 s build, 35 s test, passed. **75 mutants: 66 caught, 7 unviable, 2 missed, 0 timeouts** (66 + 7 + 2 + 0 = 75; the output files hold 66, 7, 2 and 0 lines).
+
+Missed, the same two as the run at `4e06e29`, both still argued equivalent and **not proven**:
+- `src/files.rs:291:18`, `>` to `>=` in `serve_file`: it only changes whether a seek to offset 0 of a freshly opened file happens, and that seek gives the same bytes.
+- `src/files.rs:166:24`, `||` to `&&` in `Files::component_ok`: a `.` or `..` part passes the first check but the same function then refuses it at `part.ends_with('.')`, so the result is the same for every input (applied by hand earlier: the existing unit tests still pass).
+
+The totals are the same as at `4e06e29` (75, 66, 7, 2); why the new tests did not move them is not established.

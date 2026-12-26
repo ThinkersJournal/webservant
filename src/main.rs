@@ -391,6 +391,10 @@ CANARY-VALUE = 1
             "www.example.org",
             "--proxy",
             "/api=http://127.0.0.1:3000",
+            "--proxy",
+            "/ws=http://127.0.0.1:4000",
+            "--acme-store",
+            "keep/here",
             "--dotfiles",
         ]))
         .unwrap();
@@ -402,10 +406,15 @@ CANARY-VALUE = 1
             (a.contact.as_str(), a.staging, a.also_names.as_slice()),
             ("me@example.org", true, &["www.example.org".to_owned()][..])
         );
-        assert_eq!(s.proxy.len(), 1);
+        assert_eq!(a.store.as_deref(), Some(std::path::Path::new("keep/here")));
+        assert_eq!(s.proxy.len(), 2, "--proxy is repeatable");
         assert_eq!(
             (s.proxy[0].prefix.as_str(), s.proxy[0].upstream.as_str()),
             ("/api", "http://127.0.0.1:3000")
+        );
+        assert_eq!(
+            (s.proxy[1].prefix.as_str(), s.proxy[1].upstream.as_str()),
+            ("/ws", "http://127.0.0.1:4000")
         );
     }
 

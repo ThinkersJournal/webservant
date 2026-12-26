@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! README claims that no other test pins: the default address, the plain-HTTP redirect of automatic HTTPS, and a body limit that applies
+//! to the whole site and not only to proxy routes.
+
+use std::time::Duration;
+
+use httpant::BoxFuture;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use webservant::{Acme, AcmeClient, AcmeError, ChallengeKind, Challenges, Issued, Site};
+
+async fn exchange(addr: std::net::SocketAddr, head: &str, body: &[u8]) -> String {
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(head.as_bytes()).await.unwrap();
+    let _ = s.write_all(body).await;
+    let mut out = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[test]
+fn the_default_address_is_this_machine_only_on_port_8080() {
+    let addr: std::net::SocketAddr = webservant::DEFAULT_BIND.parse().unwrap();
+    assert!(
+        addr.ip().is_loopback(),
+        "the default must not be exposed: {addr}"
+    );
+    assert_eq!(addr.port(), 8080);
+}
+
+#[tokio::test]
+async fn the_body_limit_applies_to_a_site_with_no_proxy() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("index.html"), "hi").unwrap();
+    let site = Site::new("localhost")
+        .files(dir.path())
+        .bind("127.0.0.1:0")
+        .max_body_bytes(1024)
+        .start()
+        .await
+        .unwrap();
+    let body = vec![b'x'; 8192];
+    let head = format!(
+        "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    let reply = exchange(site.addr(), &head, &body).await;
+    let status = reply.split_whitespace().nth(1).unwrap_or("");
+    assert_eq!(
+        status, "413",
+        "an oversized body is refused on any path: {reply:?}"
+    );
+    site.shutdown().await.unwrap();
+}
+
+/// A CA that issues one self-signed certificate for the names asked, enough to start the site.
+struct OneCert;
+
+impl AcmeClient for OneCert {
+    fn obtain<'a>(
+        &'a self,
+        names: &'a [String],
+        _challenges: &'a Challenges,
+        _kind: ChallengeKind,
+    ) -> BoxFuture<'a, Result<Issued, AcmeError>> {
+        Box::pin(async move {
+            let key = rcgen::KeyPair::generate().unwrap();
+            let cert = rcgen::CertificateParams::new(names.to_vec())
+                .unwrap()
+                .self_signed(&key)
+                .unwrap();
+            Ok(Issued {
+                chain_pem: cert.pem(),
+                key_pem: key.serialize_pem(),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn the_plain_port_redirects_to_https() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("index.html"), "hi").unwrap();
+    let store = tempfile::tempdir().unwrap();
+    let site = Site::new("localhost")
+        .files(dir.path())
+        .bind("127.0.0.1:0")
+        .http_bind("127.0.0.1:0")
+        .acme(
+            Acme::new("me@example.test")
+                .store(store.path())
+                .client(OneCert)
+                .check_every(Duration::from_secs(3600)),
+        )
+        .start()
+        .await
+        .unwrap();
+    let https_port = site.addr().port();
+    let reply = exchange(
+        site.http_addr().unwrap(),
+        "GET /page?x=1 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+        b"",
+    )
+    .await;
+    let status: u16 = reply.split_whitespace().nth(1).unwrap().parse().unwrap();
+    assert!(
+        (300..400).contains(&status),
+        "expected a redirect: {reply:?}"
+    );
+    let want = format!("https://localhost:{https_port}/page?x=1");
+    assert!(
+        reply
+            .lines()
+            .any(|l| l.to_ascii_lowercase().starts_with("location:") && l.contains(&want)),
+        "the Location must be {want}: {reply:?}"
+    );
+    site.shutdown().await.unwrap();
+}
+
+/// The README lists every environment variable the program reads; a new `env::var` in the source must be added there.
+#[test]
+fn the_readme_names_every_environment_variable_the_source_reads() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(root.join("src")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for call in ["env::var(\"", "env::var_os(\""] {
+            for part in text.split(call).skip(1) {
+                if let Some(name) = part.split('"').next() {
+                    seen.insert(name.to_string());
+                }
+            }
+        }
+    }
+    let want: std::collections::BTreeSet<String> = [
+        "HOME",
+        "LOCALAPPDATA",
+        "SystemRoot",
+        "WEBSERVANT_SECRET_PASSPHRASE",
+        "XDG_DATA_HOME",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(
+        seen, want,
+        "the source reads a different set of variables; update the README sentence and this list"
+    );
+    for name in &want {
+        assert!(
+            readme.contains(&format!("`{name}`")),
+            "the README must name `{name}`"
+        );
+    }
+}

@@ -311,3 +311,68 @@ async fn serve_with_nothing_to_serve_is_an_error_not_a_wait() {
         "{result:?}"
     );
 }
+
+#[tokio::test]
+async fn content_types_follow_the_extension_and_text_says_utf_8() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("public");
+    fs::create_dir_all(&root).unwrap();
+    for (name, body) in [
+        ("p.html", "<p>x</p>"),
+        ("s.css", "a{}"),
+        ("d.json", "{}"),
+        ("i.png", "not really a png"),
+        ("u.zzzunknown", "?"),
+    ] {
+        fs::write(root.join(name), body).unwrap();
+    }
+    let site = Site::new("test")
+        .files(&root)
+        .bind("127.0.0.1:0")
+        .start()
+        .await
+        .unwrap();
+    for (target, want) in [
+        ("/p.html", "text/html; charset=utf-8"),
+        ("/s.css", "text/css; charset=utf-8"),
+        ("/d.json", "application/json"),
+        ("/i.png", "image/png"),
+        ("/u.zzzunknown", "application/octet-stream"),
+    ] {
+        let r = raw(&site, "GET", target, &[]).await;
+        assert_eq!(r.status, 200, "{target}");
+        assert_eq!(r.header("content-type").as_deref(), Some(want), "{target}");
+    }
+}
+
+#[tokio::test]
+async fn a_directory_with_no_index_is_not_listed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("public");
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs").join("CANARY-NAME.txt"), "x").unwrap();
+    let site = Site::new("test")
+        .files(&root)
+        .bind("127.0.0.1:0")
+        .start()
+        .await
+        .unwrap();
+    let r = raw(&site, "GET", "/docs/", &[]).await;
+    assert_eq!((r.status, r.text()), (404, "not found".into()));
+    assert!(!r.text().contains("CANARY-NAME"));
+}
+
+#[tokio::test]
+async fn a_file_is_sent_as_it_is_whatever_the_client_accepts() {
+    let (_t, site) = fixture().await;
+    let r = raw(
+        &site,
+        "GET",
+        "/a.txt",
+        &[("Accept-Encoding", "gzip, deflate, br, zstd")],
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-encoding"), None, "{}", r.head);
+    assert_eq!(r.text(), "0123456789");
+}

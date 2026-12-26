@@ -151,6 +151,9 @@ async fn upstream() -> (httpant::RunningServer, Arc<AtomicUsize>) {
         Method::PATCH,
         Method::DELETE,
         Method::OPTIONS,
+        // Methods the site does not route: if one is forwarded after all, this upstream answers it, so the test can tell.
+        Method::from_bytes(b"PROPFIND").unwrap(),
+        Method::TRACE,
     ] {
         s = s
             .route(m.clone(), "/", handler.clone())
@@ -848,5 +851,145 @@ async fn a_prefix_proxy_answers_before_a_file_of_the_same_path() {
         r.text().starts_with("GET /secret.txt\n"),
         "the upstream answers, not the file: {}",
         r.text()
+    );
+}
+
+/// "Bodies stream both ways": the upstream sees the first part of a request body while the client has not yet sent the rest.
+#[tokio::test]
+async fn a_request_body_reaches_the_upstream_before_it_has_all_arrived() {
+    use std::time::Duration;
+    use tokio::net::TcpListener;
+
+    let up = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let up_addr = up.local_addr().unwrap();
+    let (first_tx, first_rx) = tokio::sync::oneshot::channel::<usize>();
+    let total = 100_000usize;
+    let upstream_task = tokio::spawn(async move {
+        let (mut s, _) = up.accept().await.unwrap();
+        let mut got = Vec::new();
+        let mut buf = [0u8; 8192];
+        let mut first_tx = Some(first_tx);
+        loop {
+            let n = s.read(&mut buf).await.unwrap_or(0);
+            if n == 0 {
+                break;
+            }
+            got.extend_from_slice(&buf[..n]);
+            if let Some(h) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+                let body = got.len() - (h + 4);
+                if body >= 1000
+                    && let Some(tx) = first_tx.take()
+                {
+                    let _ = tx.send(body);
+                }
+                if body >= total {
+                    let _ = s
+                        .write_all(
+                            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                        )
+                        .await;
+                    break;
+                }
+            }
+        }
+    });
+    let site = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .proxy("/api", format!("http://{up_addr}"))
+        .start()
+        .await
+        .unwrap();
+
+    let mut c = TcpStream::connect(site.addr()).await.unwrap();
+    let head = format!(
+        "POST /api/up HTTP/1.1\r\nHost: front.test\r\nContent-Length: {total}\r\nConnection: close\r\n\r\n"
+    );
+    c.write_all(head.as_bytes()).await.unwrap();
+    c.write_all(&vec![b'a'; 2000]).await.unwrap();
+    // The rest of the body is still unsent here. A proxy that buffers the whole body would show the upstream nothing.
+    let seen = tokio::time::timeout(Duration::from_secs(5), first_rx)
+        .await
+        .expect("the upstream saw none of the body while the client was still sending")
+        .unwrap();
+    assert!(seen >= 1000, "{seen}");
+    c.write_all(&vec![b'a'; total - 2000]).await.unwrap();
+    let mut out = Vec::new();
+    c.read_to_end(&mut out).await.unwrap();
+    assert!(
+        String::from_utf8_lossy(&out).contains("200"),
+        "{:?}",
+        String::from_utf8_lossy(&out)
+    );
+    upstream_task.await.unwrap();
+}
+
+#[tokio::test]
+async fn options_and_head_are_forwarded_with_their_own_method() {
+    let (up, calls) = upstream().await;
+    let (_t, site) = front(&up, false).await;
+    let r = raw(site.addr(), "OPTIONS", "/api/x", &[], b"").await;
+    assert_eq!(r.status, 200);
+    assert!(r.text().starts_with("OPTIONS /x\n"), "{}", r.text());
+    // A HEAD has no body to read the method from: the upstream's own count shows it arrived.
+    let before = calls.load(Ordering::SeqCst);
+    let r = raw(site.addr(), "HEAD", "/api/x", &[], b"").await;
+    assert_eq!(r.status, 200);
+    assert_eq!(calls.load(Ordering::SeqCst), before + 1);
+}
+
+/// An address that no host answers (TEST-NET-1, RFC 5737): a connection to it hangs until a timeout. On a machine with no route at all the
+/// connection fails at once instead, which is a 502 and says nothing about the timeout; the test then names that and stops.
+#[tokio::test]
+async fn a_connect_timeout_makes_a_504_and_not_a_hang() {
+    let dead: std::net::SocketAddr = "192.0.2.1:81".parse().unwrap();
+    let probe = tokio::time::timeout(Duration::from_millis(1500), TcpStream::connect(dead)).await;
+    if probe.is_ok() {
+        eprintln!(
+            "a_connect_timeout_makes_a_504_and_not_a_hang: this machine refuses {dead} at once ({probe:?}), so a connect timeout cannot be observed here"
+        );
+        return;
+    }
+    let site = Site::new("front.test")
+        .bind("127.0.0.1:0")
+        .proxy_with(
+            "/api",
+            format!("http://{dead}"),
+            ProxyOptions {
+                connect_timeout: Duration::from_secs(1),
+                ..Default::default()
+            },
+        )
+        .start()
+        .await
+        .unwrap();
+    let t = Instant::now();
+    let r = raw(site.addr(), "GET", "/api/x", &[], b"").await;
+    assert_eq!((r.status, r.text()), (504, "gateway timeout".into()));
+    assert!(
+        t.elapsed() < Duration::from_secs(4),
+        "the 504 came only after {:?}",
+        t.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn a_method_outside_the_common_seven_is_refused_and_never_reaches_the_upstream() {
+    let (up, calls) = upstream().await;
+    let (_t, site) = front(&up, false).await;
+    let before = calls.load(Ordering::SeqCst);
+    for m in ["PROPFIND", "TRACE"] {
+        let r = raw(site.addr(), m, "/api/x", &[], b"").await;
+        eprintln!("{m} /api/x answered {}", r.status);
+        assert!(
+            matches!(r.status, 404 | 405 | 501),
+            "{m} was answered {}: {}",
+            r.status,
+            r.text()
+        );
+    }
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        before,
+        "an unusual method reached the upstream"
     );
 }
