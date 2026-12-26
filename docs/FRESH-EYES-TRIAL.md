@@ -210,3 +210,18 @@ One fresh agent (Claude Sonnet; an AI agent, not a person), given only the READM
 **Not changed:** the agent found the sentence "prints nothing while it runs (that is success); the command prints one `serving ...` line" confusing; its behaviour matched it.
 
 **What this run does not show.** One agent, not a person; plain HTTP only (no TLS, ACME or the quickstart); Windows with Git Bash; the agent waited about an hour for a build slot before building.
+
+## Run 7, 2026-12-26: the same command-line task on the fixed README (`411f2db`)
+
+One fresh agent (Claude Sonnet; an AI agent, not a person), the same task as run 6, given only the README at `411f2db`; it built the program from that tree (one build, exit 0) because crates.io has only 0.7.0, which lacks the fixes. Model output, condensed.
+
+**Worked first time:** flags and `--config` (the README's example TOML with `bind` and `proxy` changed), every one of the five requests as the README says; it followed the Git Bash sentence and it was right.
+
+**Verified README gaps hit: 0.** Run 6 had 2, so the two fixes held on this task. What the agent listed besides:
+- Port 9100 was already taken on this machine by a process that is not ours, and the agent's Python server bound it too (Python sets `SO_REUSEADDR`, which on Windows lets two programs share a port), so curl answered from the other server. It noticed, moved to 9101 and went on. That is the machine, not the README, and is not counted.
+- Not tried, so not gaps: a down upstream (`502`), combining `--config` with other site options, whether `name` is needed for plain HTTP (it copied the example and it worked), relative paths from another directory, and whether the README alone suffices without `docs/QUICKSTART.md` (it was not allowed to read it).
+- Its first attempt to stop its processes with `taskkill //PID` failed because of `MSYS_NO_PATHCONV=1`, which the README tells Git Bash users to set; that is the shell's doing and affects only stopping a process.
+
+**Stop rule (set by the PM): 0 verified gaps, or two equal counts with a reason.** Counts by run on this task: run 6 = 2, run 7 = 0. Met by the zero.
+
+**What this run does not show.** One agent, not a person; plain HTTP only; Windows with Git Bash; the same task twice, so it says nothing about other tasks (run 5a to 5d covered a library task).
