@@ -186,3 +186,9 @@ Missed: `src/settings.rs:159:17`, delete match arm `(None, None)` in `Site::from
 `cargo mutants --file src/error.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `221ff5f` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1841 s). `--list --file src/error.rs` printed 2 mutants first. Unmutated baseline: 127 s build, 38 s test, passed. **2 mutants: 1 caught, 1 unviable, 0 missed, 0 timeouts** (1 + 1 + 0 + 0 = 2; the output files hold 1, 1, 0 and 0 lines).
 
 With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error.rs`, `files.rs`, `lib.rs`, `main.rs`, `proxy.rs`, `settings.rs`) has a record by name above. Code behind `#[cfg(unix)]` is not compiled on this machine and has no mutation result here.
+
+## Tests added for the misses (2026-12-26)
+
+- `src/acme.rs:457:5` (the `#[cfg(unix)]` `restrict_dir`): `on_unix_a_store_directory_that_already_exists_open_to_all_is_made_0700` (`tests/acme_fake.rs`) creates the store with mode 0777 before the site starts and expects 0700, so it does not depend on the process's umask. It compiles on Linux only and was **not run here**; the ubuntu job of CI is where it runs. It has not been shown red under the mutant.
+- `src/settings.rs:159:17` (the `(None, None)` arm): `tls_files_has_only_a_cert_and_a_key` (`src/settings.rs`) destructures `TlsFiles` with both fields, so it stops compiling if a field is added. It passes (1 of 1 here). It is a named hand check on the reasoning above, not a mutation kill: the mutant still survives.
+- `src/main.rs:276:50` (timeout): the unmutated baseline was run once (40 s test), so "never hangs" rests on that one sample and on the code.

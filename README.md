@@ -66,6 +66,7 @@ standard names of the mechanisms; skip them until you need them.
   where it is. WebSocket upgrades are refused with `501` in this release; only the common methods are forwarded. The timeouts (connect 5 s,
   response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`), and the request body limit (2 MiB; a larger body is refused with `413`) is
   `max_body_bytes` / `--max-body`: it applies to the whole site, so raise it for an upload endpoint knowing it raises it everywhere.
+  In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first: otherwise the shell rewrites `/api=...` into a Windows path and the prefix is refused.
   `--proxy /=http://127.0.0.1:3000` (prefix `/` alone) makes your app answer everything else, with your files served first when they exist: a GET or
   HEAD for a file under `--files` comes from disk, anything else (another method, no such file, a directory with no `index.html`, a dotfile) goes to
   the app.
@@ -80,6 +81,7 @@ standard names of the mechanisms; skip them until you need them.
   name = "localhost"
   files = "./public"
   bind = "127.0.0.1:8080"
+  proxy = [{ prefix = "/api", upstream = "http://127.0.0.1:3000" }]  # optional: the same as `--proxy /api=http://127.0.0.1:3000`
   ```
 
   ```sh

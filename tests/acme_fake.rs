@@ -691,6 +691,22 @@ async fn on_unix_the_store_directory_is_mode_0700() {
     );
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn on_unix_a_store_directory_that_already_exists_open_to_all_is_made_0700() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = fixture();
+    // Not left to the process's umask: the directory exists, and is open to everyone, before the site starts.
+    fs::create_dir_all(&f.store).unwrap();
+    fs::set_permissions(&f.store, fs::Permissions::from_mode(0o777)).unwrap();
+    let running = site(&f, FakeCa::new()).start().await.unwrap();
+    running.shutdown().await.unwrap();
+    assert_eq!(
+        fs::metadata(&f.store).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+}
+
 // ---- the canary: no private key material in anything a person or a log sees (CONSUMER-CONTRACT C7) ----
 
 /// Forms a PEM key could be printed in: each base64 line as text, and its private scalar as `Debug` prints a byte slice. (Not the tail of the DER:

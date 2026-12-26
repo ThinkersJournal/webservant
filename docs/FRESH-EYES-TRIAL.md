@@ -196,3 +196,17 @@ Three fresh agents (Claude Sonnet for the first two, Haiku for the third; AI age
 **5d. A second narrow check, on the proxy-first sentence (Haiku, text only, no tools).** It read the sentence correctly: with a proxy on `/api`, a request for `/api/secret.txt` goes to the application, which sees `/secret.txt`, and `public/readme.txt` answers `/readme.txt`. It noted that the sentence does not make the order a protection for a file. **Done:** nothing to change; the sentence states the order and no more.
 
 **What this run does not show.** One agent per question, none of them a person; 5c saw only excerpts; nothing about TLS, ACME or the command line was tried.
+
+## Run 6, 2026-12-26: the README on the command line, from crates.io 0.7.0 (flags, then a config file)
+
+One fresh agent (Claude Sonnet; an AI agent, not a person), given only the README. Task: serve a folder on `127.0.0.1:8090`, forward `/api` to a small server it wrote on `127.0.0.1:9100`, check `/`, `/style.css`, a missing file, `/api/ping` and a POSTed body, then do it again from a config file. It ran `cargo install webservant` (the registry has 0.7.0, which matches the README's `0.7` line) and nothing else was built. Model output, condensed.
+
+**Worked:** with flags and with `--config`, all five requests behaved as the README says (200, 200 as `text/css`, 404, the proxied request arriving as `GET /ping` with the prefix removed, the body intact).
+
+**Gaps hit (2):**
+1. The config-file example had no `proxy`, so the agent guessed `proxy = [{ prefix = "/api", upstream = "..." }]`; the guess was right. **Done:** the example in the README now has that line, and `the_readme_config_file_example_parses_and_has_its_proxy_entry` (`tests/readme_claims.rs`) parses the README's `toml` block as `Settings` and builds a site from it.
+2. In Git Bash on Windows the shell rewrote `--proxy /api=http://...` into a Windows path and the program refused it (its message was clear); `export MSYS_NO_PATHCONV=1` fixed it. **Done:** one sentence in the README. A hand check only; no test.
+
+**Not changed:** the agent found the sentence "prints nothing while it runs (that is success); the command prints one `serving ...` line" confusing; its behaviour matched it.
+
+**What this run does not show.** One agent, not a person; plain HTTP only (no TLS, ACME or the quickstart); Windows with Git Bash; the agent waited about an hour for a build slot before building.

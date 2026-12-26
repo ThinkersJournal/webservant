@@ -224,3 +224,22 @@ impl Site {
         Ok(site)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `Site::from_settings` treats a `tls` table that is not the default as having at least one of `cert` and `key` set, so its `(None, None)` arm
+    /// cannot be reached. That holds only while `TlsFiles` has exactly these two fields: this fails to compile if one is added, so the arm is
+    /// looked at again.
+    #[test]
+    fn tls_files_has_only_a_cert_and_a_key() {
+        let TlsFiles { cert, key } = TlsFiles::default();
+        assert!(cert.is_none() && key.is_none());
+        let one = TlsFiles {
+            cert: Some("c.pem".into()),
+            key: None,
+        };
+        assert_ne!(one, TlsFiles::default());
+    }
+}

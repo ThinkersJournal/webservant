@@ -158,3 +158,21 @@ fn the_readme_names_every_environment_variable_the_source_reads() {
         );
     }
 }
+
+/// The `toml` example under "A config file" parses as `Settings`, builds a site, and its `proxy` line is the one entry the README says it is.
+#[test]
+fn the_readme_config_file_example_parses_and_has_its_proxy_entry() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap().replace("\r\n", "\n");
+    let block = readme
+        .split("```toml\n")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .expect("a toml block in the README");
+    let text: String = block.lines().map(|l| l.trim_start().to_owned() + "\n").collect();
+    let settings: webservant::Settings = toml::from_str(&text).expect("the example is valid Settings");
+    assert_eq!(settings.proxy.len(), 1);
+    assert_eq!(settings.proxy[0].prefix, "/api");
+    assert_eq!(settings.proxy[0].upstream, "http://127.0.0.1:3000");
+    webservant::Site::from_settings(&settings).expect("the example builds a site");
+}
