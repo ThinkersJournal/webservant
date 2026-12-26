@@ -593,7 +593,14 @@ fn check_address(what: &str, value: &str) -> Result<()> {
 }
 
 fn default_store() -> Option<PathBuf> {
-    default_store_in(cfg!(windows), |name| std::env::var_os(name))
+    let local = std::env::var_os("LOCALAPPDATA");
+    let xdg = std::env::var_os("XDG_DATA_HOME");
+    let home = std::env::var_os("HOME");
+    default_store_in(cfg!(windows), |name| match name {
+        "LOCALAPPDATA" => local.clone(),
+        "XDG_DATA_HOME" => xdg.clone(),
+        _ => home.clone(),
+    })
 }
 
 /// The default store for the given platform, reading variables through `var` (so a test needs no real environment).
