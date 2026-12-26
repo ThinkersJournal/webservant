@@ -168,3 +168,9 @@ Missed: `src/lib.rs:563:13`, delete match arm `(Ok(mut close), Ok(mut shutdown))
 Missed: `src/acme.rs:457:5`, replace `restrict_dir` with `Ok(())`. That line is the `#[cfg(unix)]` variant of `restrict_dir`; this run is on Windows, so the mutated body is not compiled and no test can fail. It is not a catch and not shown missed on Unix. `on_unix_the_store_directory_is_mode_0700` (`tests/acme_fake.rs:683`) is the test that would be expected to fail under it on Linux; that was **not run here** and is not claimed. The Windows variant (`restrict_dir` at line 483, with `sid_from_whoami`) was mutated and none of its mutants survived.
 
 Two runs of this ticket were started by mistake and ran at once against the same output directory; the second was stopped before it finished. The figures above are from the first, which ran to its end (its output was moved to `mutants.out.old` by the second one's start, and its summary line is the one quoted).
+
+## `src/main.rs` at `4557834` (run of 2026-12-26)
+
+`cargo mutants --file src/main.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `4557834` with its own `CARGO_TARGET_DIR`, through the build slot (wait 4206 s). `--list --file src/main.rs` printed 48 mutants first. Unmutated baseline: 128 s build, 40 s test, passed. **48 mutants: 46 caught, 1 unviable, 0 missed, 1 timeout** (46 + 1 + 0 + 1 = 48; the output files hold 46, 1, 0 and 1 lines). The earlier record (`fbca822`) was 48 mutants, 45 caught, 1 unviable, 1 missed, 1 timeout; the missed `suggestion::distance` mutant is now caught.
+
+The timeout is not a catch: `src/main.rs:276:50`, `==` to `!=` in `main`, the same one as before. It starts a server that does not stop, so the run ends at the 300 s limit (baseline test time 40 s, so 7.5 times) and no assertion fails. Detected by timeout, counted as a timeout.
