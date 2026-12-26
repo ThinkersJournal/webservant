@@ -38,5 +38,19 @@ Measured on the installed binary `webservant 0.7.0` (crates.io, `cargo install w
 | connect timeout: upstream `10.255.255.1:81`, unroutable on this machine | same run, `GET /dead/x` | `504 gateway timeout` | 5.0 s |
 | response head on a per-route setting: `response_timeout_secs = 3` on `/short`, none on `/dflt`, both to an upstream that accepts and never answers | `webservant serve --config head.toml` (proxy entries in the file), `GET /short/x` then `GET /dflt/x` (timeout 150 s) | `/short/x`: `504 gateway timeout`; `/dflt/x` (control): `504 gateway timeout` | 3.0 s; 60.0 s |
 
-The README's three default timeouts and the per-route setting for the response head match. Not measured: a per-route `connect_timeout_secs` or `idle_timeout_secs`, and the `proxy_with` library route to the same settings (the config file reaches the same `proxy_with`, but that is read from the source, not run). A connect to an unroutable address can be refused at once on another network; this one waited the full 5 s.
+The README's three default timeouts and the per-route setting for the response head match. A connect to an unroutable address can be refused at once on another network; this one waited the full 5 s.
+
+### The remaining per-route cases, same installed 0.7.0 (2026-12-26, about 18:1xZ)
+
+Each custom route has a control: the default route, same upstream, same run. Times are the client's wall clock. After each run `GET /` returned 200 and no process was left.
+
+| Case | Via | Custom route | Control (default route, same upstream) |
+|------|-----|--------------|-----------------------------------------|
+| connect timeout, upstream `10.255.255.1:81` | config file, `connect_timeout_secs = 1` | `504 gateway timeout` at 1.0 s | `504 gateway timeout` at 5.0 s |
+| quiet body, upstream sends the head and 5 of 100 bytes, then goes quiet | config file, `idle_timeout_secs = 3` | `IncompleteRead(5 bytes read, 95 more expected)` at 3.0 s | the same read error at 60.0 s |
+| response head, upstream accepts and never answers | library: `Site::proxy_with(.., ProxyOptions { response_timeout: 3 s, .. })` | `504 gateway timeout` at 3.0 s | `504 gateway timeout` at 60.0 s |
+| connect timeout | library `proxy_with`, `connect_timeout: 1 s` | `504 gateway timeout` at 1.0 s | `504 gateway timeout` at 5.0 s |
+| quiet body | library `proxy_with`, `idle_timeout: 3 s` | `IncompleteRead(5 bytes read, 95 more expected)` at 3.0 s | the same read error at 60.0 s |
+
+The library program is a scratch example against `webservant = "=0.7.0"` (lock read: 0.7.0), built `--locked`: `Site::new("localhost").files("./public").bind(..)` with six routes, three `proxy_with` and three `proxy`. Every per-route timeout setting now has a measured case, through the config file or the library, with a control. Not run: a combination of two custom timeouts on one route, and any value above the 60 s defaults.
 
