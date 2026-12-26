@@ -81,3 +81,59 @@ async fn a_relative_path_in_the_file_is_relative_to_where_the_program_runs() {
         "first line: {line}"
     );
 }
+
+/// Starts the program on a file with two proxy routes, one with a connect timeout of 70 s; returns what it wrote to stderr once it was serving.
+fn stderr_of_a_started_program(proxy: &str) -> String {
+    use std::io::Read;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("public")).unwrap();
+    std::fs::write(
+        dir.path().join("site.toml"),
+        format!(
+            "name = \"localhost\"\nfiles = \"public\"\nbind = \"127.0.0.1:0\"\nproxy = [{proxy}]\n"
+        ),
+    )
+    .unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_webservant"))
+        .args(["serve", "--config", "site.toml"])
+        .current_dir(dir.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    let mut err = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut err)
+        .unwrap();
+    assert!(line.starts_with("serving "), "first line: {line}");
+    err
+}
+
+#[test]
+fn the_program_warns_at_startup_about_a_connect_timeout_above_the_measured_limit() {
+    let err = stderr_of_a_started_program(
+        "{ prefix = \"/slow\", upstream = \"http://127.0.0.1:1\", connect_timeout_secs = 70 }, { prefix = \"/plain\", upstream = \"http://127.0.0.1:1\" }",
+    );
+    assert!(
+        err.contains("warning") && err.contains("/slow") && err.contains("70s"),
+        "{err}"
+    );
+    assert!(!err.contains("/plain"), "{err}");
+}
+
+#[test]
+fn the_program_says_nothing_about_timeouts_when_none_is_above_the_limit() {
+    let err = stderr_of_a_started_program(
+        "{ prefix = \"/ok\", upstream = \"http://127.0.0.1:1\", connect_timeout_secs = 21 }",
+    );
+    assert_eq!(err, "");
+}

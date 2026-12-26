@@ -231,6 +231,16 @@ impl Site {
         self
     }
 
+    /// One line for each proxy route whose connect timeout is longer than the operating system may wait for a connect (measured: about 21 s on
+    /// Windows; Linux not run). Nothing is changed: the route keeps its value, and the wait ends where the operating system ends it. The program
+    /// prints these lines at startup.
+    pub fn proxy_warnings(&self) -> Vec<String> {
+        self.proxies
+            .iter()
+            .filter_map(|(prefix, _, options)| proxy::connect_timeout_warning(prefix, options))
+            .collect()
+    }
+
     /// The largest request body accepted, in bytes (HTTPAnt's default is 2 MiB). A larger one is refused with `413` before any handler or
     /// upstream sees it. It applies to the whole site: a proxied upload endpoint needs this raised, and so does every other route.
     pub fn max_body_bytes(mut self, bytes: u64) -> Self {

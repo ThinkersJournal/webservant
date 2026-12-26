@@ -281,6 +281,9 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    for line in site.proxy_warnings() {
+        eprintln!("webservant: warning: {line}");
+    }
     if check {
         return run_check(site).await;
     }
