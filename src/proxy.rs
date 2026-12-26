@@ -291,9 +291,54 @@ fn decode(seg: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The shortest connect limit measured so far: about 21 s on Windows (one WSL2 Linux sample gave 67 s; webservant itself was not run on Linux).
+pub(crate) const MEASURED_CONNECT_LIMIT_SECS: u64 = 21;
+
+/// A line for the operator when a route's connect timeout is longer than the operating system may wait for a connect, or `None`.
+pub(crate) fn connect_timeout_warning(prefix: &str, options: &ProxyOptions) -> Option<String> {
+    let limit = Duration::from_secs(MEASURED_CONNECT_LIMIT_SECS);
+    (options.connect_timeout > limit).then(|| {
+        format!(
+            "proxy {prefix}: the connect timeout {:?} is above {limit:?}; the operating system may end a connect sooner (measured on Windows only: about {limit:?})",
+            options.connect_timeout
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn with_connect(secs: u64) -> ProxyOptions {
+        ProxyOptions {
+            connect_timeout: Duration::from_secs(secs),
+            ..ProxyOptions::default()
+        }
+    }
+
+    #[test]
+    fn a_connect_timeout_above_the_measured_limit_is_warned_about_and_one_at_it_is_not() {
+        assert_eq!(
+            connect_timeout_warning("/api", &ProxyOptions::default()),
+            None
+        );
+        assert_eq!(connect_timeout_warning("/api", &with_connect(21)), None);
+        let w = connect_timeout_warning("/api", &with_connect(22)).expect("22 s is above 21 s");
+        assert!(w.contains("/api"), "{w}");
+        assert!(w.contains("22s"), "{w}");
+        assert!(w.contains("21s"), "{w}");
+        assert!(w.contains("Windows"), "{w}");
+    }
+
+    #[test]
+    fn only_the_connect_timeout_is_warned_about() {
+        let o = ProxyOptions {
+            response_timeout: Duration::from_secs(300),
+            idle_timeout: Duration::from_secs(300),
+            ..ProxyOptions::default()
+        };
+        assert_eq!(connect_timeout_warning("/api", &o), None);
+    }
 
     /// The README states these three numbers (connect 5 s, response head 60 s, quiet body 60 s).
     #[test]

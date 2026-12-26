@@ -993,3 +993,21 @@ async fn a_method_outside_the_common_seven_is_refused_and_never_reaches_the_upst
         "an unusual method reached the upstream"
     );
 }
+
+#[test]
+fn a_site_names_each_route_whose_connect_timeout_is_above_the_measured_limit() {
+    use std::time::Duration;
+    use webservant::ProxyOptions;
+    let long = ProxyOptions {
+        connect_timeout: Duration::from_secs(70),
+        ..ProxyOptions::default()
+    };
+    let site = Site::new("localhost")
+        .proxy_with("/slow", "http://127.0.0.1:1", long)
+        .proxy("/plain", "http://127.0.0.1:1");
+    let w = site.proxy_warnings();
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(w[0].contains("/slow") && w[0].contains("70s"), "{w:?}");
+    assert!(!w[0].contains("/plain"), "{w:?}");
+    assert!(Site::new("localhost").proxy_warnings().is_empty());
+}
