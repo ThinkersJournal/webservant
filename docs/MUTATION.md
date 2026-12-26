@@ -142,3 +142,13 @@ Missed, the same two as the run at `4e06e29`, both still argued equivalent and *
 - `src/files.rs:166:24`, `||` to `&&` in `Files::component_ok`: a `.` or `..` part passes the first check but the same function then refuses it at `part.ends_with('.')`, so the result is the same for every input (applied by hand earlier: the existing unit tests still pass).
 
 The totals are the same as at `4e06e29` (75, 66, 7, 2); why the new tests did not move them is not established.
+
+## `src/proxy.rs` at `4fbd858` (run of 2026-12-26)
+
+`cargo mutants --file src/proxy.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `4fbd858` with its own `CARGO_TARGET_DIR`, through the build slot (wait 70 s). `--list --file src/proxy.rs` printed 67 mutants first. Unmutated baseline: 124 s build, 51 s test, passed. **67 mutants: 62 caught, 3 unviable, 0 missed, 2 timeouts** (62 + 3 + 0 + 2 = 67; the output files hold 62, 3, 0 and 2 lines).
+
+The two timeouts are not catches:
+- `src/proxy.rs:285:15`, `+=` to `*=` in `decode` (`i += 3` after a decoded `%XX`).
+- `src/proxy.rs:288:15`, `+=` to `*=` in `decode` (`i += 1` for any other byte).
+
+Mechanism, read from the code and not measured separately: `i` starts at 0, and `0 * 3` and `0 * 1` are 0, so under either mutant the loop never moves past its first byte and `out.push` runs without end. The test run hangs and the 300 s timeout ends it; no assertion can fail, because the function never returns. They stay recorded as timeouts. Whether a test that bounds `decode` by time would be worth having is not decided.
