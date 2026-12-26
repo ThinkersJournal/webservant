@@ -174,3 +174,9 @@ Two runs of this ticket were started by mistake and ran at once against the same
 `cargo mutants --file src/main.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `4557834` with its own `CARGO_TARGET_DIR`, through the build slot (wait 4206 s). `--list --file src/main.rs` printed 48 mutants first. Unmutated baseline: 128 s build, 40 s test, passed. **48 mutants: 46 caught, 1 unviable, 0 missed, 1 timeout** (46 + 1 + 0 + 1 = 48; the output files hold 46, 1, 0 and 1 lines). The earlier record (`fbca822`) was 48 mutants, 45 caught, 1 unviable, 1 missed, 1 timeout; the missed `suggestion::distance` mutant is now caught.
 
 The timeout is not a catch: `src/main.rs:276:50`, `==` to `!=` in `main`, the same one as before. It starts a server that does not stop, so the run ends at the 300 s limit (baseline test time 40 s, so 7.5 times) and no assertion fails. Detected by timeout, counted as a timeout.
+
+## `src/settings.rs` at `2c01c9a` (run of 2026-12-26)
+
+`cargo mutants --file src/settings.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `2c01c9a` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1361 s). `--list --file src/settings.rs` printed 10 mutants first. Unmutated baseline: 141 s build, 56 s test, passed. **10 mutants: 7 caught, 2 unviable, 1 missed, 0 timeouts** (7 + 2 + 1 + 0 = 10; the output files hold 7, 2, 1 and 0 lines).
+
+Missed: `src/settings.rs:159:17`, delete match arm `(None, None)` in `Site::from_settings`. That arm is reached only if the `tls` table differs from `TlsFiles::default()` while both `cert` and `key` are `None`. `TlsFiles` has exactly those two fields (`src/settings.rs:44-49`), so a table that is not the default has at least one of them set, and the arm cannot be reached. Disposition: **reasoned equivalent, not proven**. It would stop being equivalent if `TlsFiles` gained a field.
