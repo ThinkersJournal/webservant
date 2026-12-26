@@ -52,5 +52,24 @@ Each custom route has a control: the default route, same upstream, same run. Tim
 | connect timeout | library `proxy_with`, `connect_timeout: 1 s` | `504 gateway timeout` at 1.0 s | `504 gateway timeout` at 5.0 s |
 | quiet body | library `proxy_with`, `idle_timeout: 3 s` | `IncompleteRead(5 bytes read, 95 more expected)` at 3.0 s | the same read error at 60.0 s |
 
-The library program is a scratch example against `webservant = "=0.7.0"` (lock read: 0.7.0), built `--locked`: `Site::new("localhost").files("./public").bind(..)` with six routes, three `proxy_with` and three `proxy`. Every per-route timeout setting now has a measured case, through the config file or the library, with a control. Not run: a combination of two custom timeouts on one route, and any value above the 60 s defaults.
+The library program is a scratch example against `webservant = "=0.7.0"` (lock read: 0.7.0), built `--locked`: `Site::new("localhost").files("./public").bind(..)` with six routes, three `proxy_with` and three `proxy`. Every per-route timeout setting now has a measured case, through the config file or the library, with a control.
+
+### Two or three custom timeouts on one route, and values above 60 s, same installed 0.7.0 (2026-12-26, run 20:55Z to 20:58Z)
+
+One server (`webservant serve --config two.toml`, 18 proxy entries, config-file keys), 18 client requests started together, times are the client's wall clock. Upstreams, on free ports: `never` (accepts, reads the request, never answers), `delay70` (answers in full after 70 s), `delay62` (sends the head after 62 s and 5 of 100 body bytes, then goes quiet), `quiet` (head and 5 of 100 body bytes at once, then goes quiet), and `10.255.255.1:81` (unroutable here). Each custom route has a default-route control on the same upstream in the same run. After the run `GET /` returned 200; no webservant process was left.
+
+| Case | Settings on the route | Custom route | Control (default route) |
+|------|-----------------------|--------------|-------------------------|
+| `never` | `connect 1`, `response 3` | `504` at 3.0 s | `504` at 60.0 s |
+| `never` | `response 3`, `idle 90` | `504` at 3.0 s | `504` at 60.0 s |
+| `quiet` | `response 90`, `idle 2` | 200 head at 0.0 s, then `IncompleteRead(5 bytes read, 95 more expected)` at 2.0 s | same read error at 60.0 s |
+| unroutable | `connect 1`, `response 90`, `idle 90` | `504` at 1.0 s | `504` at 5.0 s |
+| `never` | `response 90` | `504` at 90.0 s | `504` at 60.0 s |
+| `delay70` | `response 90` | `200` head at 70.0 s, body 100 of 100 bytes | `504` at 60.0 s |
+| `quiet` | `idle 90` | 200 head, then the same read error at 90.0 s | same read error at 60.0 s |
+| `quiet` | `response 90`, `idle 75` | 200 head, then the same read error at 75.0 s | same read error at 60.0 s |
+| `delay62` | `response 65`, `idle 75` | 200 head at 62.0 s, then the same read error at 137.0 s (62 + 75) | `504` at 60.0 s |
+| unroutable | `connect 70` | `504` at **21.0 s** | `504` at 5.0 s |
+
+Every value above 60 s that the server could act on was followed: `response_timeout_secs` 90 and 65, `idle_timeout_secs` 90 and 75, each at its own time, and an answer that took 70 s got through where the default route gave up at 60 s. When two settings share a route each governs its own wait (a `response 3` ends a hung head at 3 s whatever the `idle` or `connect` beside it; an `idle 2` ends a quiet body at 2 s whatever the `response` beside it; `response 65` plus `idle 75` gave 62 s to the head and 75 s of quiet after it). **`connect_timeout_secs = 70` did not wait 70 s:** the connect to the unroutable address failed at 21.0 s, with the setting at 70 s. What ended it at 21 s was not measured (the connect to an unroutable address may be failing at an operating-system limit on this machine; that is a guess, not a finding). A `connect` value above 60 s was therefore not shown to be honoured, and a setting of 70 s did not give a 70 s wait here. Not run: a `connect` value above 60 s that the connect could actually wait for (no upstream here makes a TCP accept slow), the three-setting combinations other than the one in the table, and any value above 90 s.
 
