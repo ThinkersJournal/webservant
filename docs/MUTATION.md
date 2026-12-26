@@ -201,3 +201,11 @@ With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error
 - **At `70c08a5`** (the changed code; `--list` printed 4): **4 mutants: 4 caught, 0 unviable, 0 missed, 0 timeouts** (4 + 0 + 0 + 0 = 4). They are `default_store` and `default_store_in` each replaced with `None` and with `Some(Default::default())`.
 
 Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not cargo-mutants): with the Windows branch reading `home` instead of `local_app_data`, `the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables` fails by name and the other store test passes; unbroken, both pass.
+
+## `src/lib.rs` at `eef475b`, and the files changed since their records (run of 2026-12-26)
+
+Source changed since each file's record (`git diff <record head> eef475b -- src/<file>`): `src/lib.rs` (code: `default_store` and `default_store_in`), `src/acme.rs` (16 lines added, all in a new `#[cfg(test)]` module) and `src/settings.rs` (19 lines added, all in a new `#[cfg(test)]` module). `files.rs`, `proxy.rs`, `main.rs` and `error.rs` have no change since their records.
+
+- **`src/lib.rs`** (`cargo mutants --file src/lib.rs --jobs 1 --timeout 300`, the whole suite as the test set, a throwaway copy at `eef475b`, own `CARGO_TARGET_DIR`, through the build slot; `--list --file src/lib.rs` printed 62 mutants first, which is the 60 of the earlier record plus the two new functions' replacements less none; baseline 108 s build, 39 s test, passed): **62 mutants: 31 caught, 30 unviable, 1 missed, 0 timeouts** (31 + 30 + 1 + 0 = 62; the output files hold 31, 30, 1 and 0 lines). The one miss is the same as before, `src/lib.rs:563:13`, delete the `(Ok(mut close), Ok(mut shutdown))` arm in the Windows `shutdown_signal`: reasoned equivalent for every test that can run here, **not proven** (see the record at `1170b4f`).
+- **`src/acme.rs`:** `--list --file src/acme.rs` still prints 116 mutants, the number of the record at `8c2b6b4`: cargo-mutants does not mutate the `#[cfg(test)]` module, so the record stands (74 caught, 41 unviable, 1 missed). The list was read, the file was not rerun.
+- **`src/settings.rs`:** `--list` still prints 10, the number of the record at `2c01c9a`, for the same reason; the record stands (7 caught, 2 unviable, 1 missed). The list was read, the file was not rerun.
