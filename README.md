@@ -64,7 +64,7 @@ standard names of the mechanisms; skip them until you need them.
   with the prefix removed, next to the files (a proxy prefix is answered before a file at the same path). The client's `X-Forwarded-*` and `Forwarded` headers are dropped and replaced with what this server
   established, hop-by-hop headers stop here, bodies stream both ways, and an upstream that is down is a `502` (`504` on a timeout) that does not say
   where it is. WebSocket upgrades are refused with `501` in this release; only the common methods are forwarded. The timeouts (connect 5 s,
-  response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`), and the request body limit (2 MiB; a larger body is refused with `413`) is
+  response head 60 s, quiet body 60 s) are settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`); the connect time is the wait to open a connection, up to the operating system's own connect limit; a larger value is ended by the OS first (measured: about 21 s on Windows; Linux not run); and the request body limit (2 MiB; a larger body is refused with `413`) is
   `max_body_bytes` / `--max-body`: it applies to the whole site, so raise it for an upload endpoint knowing it raises it everywhere.
   In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first: otherwise the shell rewrites `/api=...` into a Windows path and the prefix is refused.
   `--proxy /=http://127.0.0.1:3000` (prefix `/` alone) makes your app answer everything else, with your files served first when they exist: a GET or
