@@ -192,3 +192,12 @@ With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error
 - `src/acme.rs:457:5` (the `#[cfg(unix)]` `restrict_dir`): `on_unix_a_store_directory_that_already_exists_open_to_all_is_made_0700` (`tests/acme_fake.rs`) creates the store with mode 0777 before the site starts and expects 0700, so it does not depend on the process's umask. It compiles on Linux only and was **not run here**; the ubuntu job of CI is where it runs. It has not been shown red under the mutant.
 - `src/settings.rs:159:17` (the `(None, None)` arm): `tls_files_has_only_a_cert_and_a_key` (`src/settings.rs`) destructures `TlsFiles` with both fields, so it stops compiling if a field is added. It passes (1 of 1 here). It is a named hand check on the reasoning above, not a mutation kill: the mutant still survives.
 - `src/main.rs:276:50` (timeout): the unmutated baseline was run once (40 s test), so "never hangs" rests on that one sample and on the code. A second unmutated run (`cargo test --locked` at `411f2db`, through the build slot, build cached) passed in full: 17 result lines for 17 test binaries, none failed, exit 0, and the binaries' own times add up to about 35 s. Two samples now, both passing, against the 300 s limit.
+
+## `default_store` (the README claim 38 code), two runs of 2026-12-26
+
+`cargo mutants --file src/lib.rs --re default_store --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, throwaway copies, own `CARGO_TARGET_DIR`, through the build slot.
+
+- **At `966ac8c`** (`--list` printed 6; baseline 99 s build, 36 s test, passed): **6 mutants: 4 caught, 0 unviable, 2 missed, 0 timeouts** (4 + 0 + 2 + 0 = 6). Missed: `src/lib.rs:600:9` and `601:9`, delete the `"LOCALAPPDATA"` and `"XDG_DATA_HOME"` match arms in the closure `default_store` passed to `default_store_in`. They stayed missed; they were not argued away. The code was changed instead: `default_store_in` takes the three values as arguments, and there is no closure or arm.
+- **At `70c08a5`** (the changed code; `--list` printed 4): **4 mutants: 4 caught, 0 unviable, 0 missed, 0 timeouts** (4 + 0 + 0 + 0 = 4). They are `default_store` and `default_store_in` each replaced with `None` and with `Some(Default::default())`.
+
+Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not cargo-mutants): with the Windows branch reading `home` instead of `local_app_data`, `the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables` fails by name and the other store test passes; unbroken, both pass.
