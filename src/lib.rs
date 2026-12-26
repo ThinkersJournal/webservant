@@ -593,14 +593,20 @@ fn check_address(what: &str, value: &str) -> Result<()> {
 }
 
 fn default_store() -> Option<PathBuf> {
-    let base = if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    default_store_in(cfg!(windows), |name| std::env::var_os(name))
+}
+
+/// The default store for the given platform, reading variables through `var` (so a test needs no real environment).
+fn default_store_in(
+    windows: bool,
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    let base = if windows {
+        var("LOCALAPPDATA").map(PathBuf::from)
     } else {
-        std::env::var_os("XDG_DATA_HOME")
+        var("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|h| Path::new(&h).join(".local").join("share"))
-            })
+            .or_else(|| var("HOME").map(|h| Path::new(&h).join(".local").join("share")))
     };
     base.map(|b| b.join("webservant"))
 }
@@ -749,6 +755,46 @@ mod tests {
         let p = default_store().expect("this box has a data folder");
         assert!(p.ends_with("webservant"), "{p:?}");
         assert!(p.components().count() > 1, "{p:?}");
+    }
+
+    fn env<'a>(
+        pairs: &'a [(&'a str, &'a str)],
+    ) -> impl Fn(&str) -> Option<std::ffi::OsString> + 'a {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| std::ffi::OsString::from(v))
+        }
+    }
+
+    #[test]
+    fn the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables() {
+        let vars = [("LOCALAPPDATA", "L"), ("XDG_DATA_HOME", "X"), ("HOME", "H")];
+        assert_eq!(
+            default_store_in(true, env(&vars)),
+            Some(Path::new("L").join("webservant"))
+        );
+        assert_eq!(default_store_in(true, env(&[("HOME", "H")])), None);
+    }
+
+    #[test]
+    fn the_store_is_under_xdg_data_home_then_home_on_unix_and_ignores_localappdata() {
+        let vars = [("LOCALAPPDATA", "L"), ("XDG_DATA_HOME", "X"), ("HOME", "H")];
+        assert_eq!(
+            default_store_in(false, env(&vars)),
+            Some(Path::new("X").join("webservant"))
+        );
+        assert_eq!(
+            default_store_in(false, env(&[("HOME", "H")])),
+            Some(
+                Path::new("H")
+                    .join(".local")
+                    .join("share")
+                    .join("webservant")
+            )
+        );
+        assert_eq!(default_store_in(false, env(&[("LOCALAPPDATA", "L")])), None);
     }
 
     #[test]

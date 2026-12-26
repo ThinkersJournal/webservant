@@ -707,6 +707,39 @@ async fn on_unix_a_store_directory_that_already_exists_open_to_all_is_made_0700(
     );
 }
 
+/// README: with automatic certificates the site serves HTTPS on port 443 unless told otherwise. Port 443 may be taken or forbidden on the machine
+/// running the test (a normal user on Linux may not bind it): then the test says so and returns, and proves nothing. The control, with a bind set,
+/// does not use 443.
+#[tokio::test]
+async fn automatic_certificates_serve_https_on_port_443_by_default() {
+    let f = fixture();
+    let control = site(&f, FakeCa::new())
+        .bind("127.0.0.1:0")
+        .start()
+        .await
+        .unwrap();
+    assert_ne!(control.addr().port(), 443);
+    control.shutdown().await.unwrap();
+
+    let g = fixture();
+    let unbound = Site::new("LocalHost")
+        .files(&g.root)
+        .http_bind("127.0.0.1:0")
+        .acme(
+            Acme::new("me@example.test")
+                .store(&g.store)
+                .client(FakeCa::new())
+                .check_every(Duration::from_secs(3600)),
+        );
+    match unbound.start().await {
+        Ok(running) => {
+            assert_eq!(running.addr().port(), 443);
+            running.shutdown().await.unwrap();
+        }
+        Err(e) => eprintln!("port 443 is not available here, nothing shown: {e}"),
+    }
+}
+
 // ---- the canary: no private key material in anything a person or a log sees (CONSUMER-CONTRACT C7) ----
 
 /// Forms a PEM key could be printed in: each base64 line as text, and its private scalar as `Debug` prints a byte slice. (Not the tail of the DER:
