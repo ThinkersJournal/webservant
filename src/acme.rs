@@ -1463,3 +1463,19 @@ mod core_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod claims_tests {
+    use super::*;
+
+    /// README: only the HTTP-01 challenge is offered (no TLS-ALPN-01, DNS-01 or wildcard). Inside the crate a `match` on `ChallengeKind` must name
+    /// every variant, so this stops compiling when one is added, and the claim is looked at again.
+    #[test]
+    fn http_01_is_the_only_challenge_kind() {
+        let kind = ChallengeKind::Http01;
+        let name = match kind {
+            ChallengeKind::Http01 => "http-01",
+        };
+        assert_eq!(name, "http-01");
+    }
+}

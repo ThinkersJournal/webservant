@@ -182,3 +182,45 @@ fn the_readme_config_file_example_parses_and_has_its_proxy_entry() {
     assert_eq!(settings.proxy[0].upstream, "http://127.0.0.1:3000");
     webservant::Site::from_settings(&settings).expect("the example builds a site");
 }
+
+/// The README's first program: `Site::new(name).files(dir).serve().await` runs until stopped and answers requests (a bind is added so the
+/// test does not take port 8080). The server is stopped by dropping its task.
+#[tokio::test]
+async fn the_three_call_serve_program_serves_files_until_it_is_stopped() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("index.html"), "from serve").unwrap();
+    let addr = {
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap()
+    };
+    let root = dir.path().to_owned();
+    let task = tokio::spawn(async move {
+        Site::new("localhost")
+            .files(root)
+            .bind(addr.to_string())
+            .serve()
+            .await
+    });
+    let mut reply = String::new();
+    for _ in 0..100 {
+        if let Ok(Ok(mut s)) =
+            tokio::time::timeout(Duration::from_secs(1), TcpStream::connect(addr)).await
+        {
+            s.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut out = Vec::new();
+            let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
+            reply = String::from_utf8_lossy(&out).into_owned();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(
+        !task.is_finished(),
+        "serve() returned: it must run until stopped"
+    );
+    task.abort();
+    assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+    assert!(reply.ends_with("from serve"), "{reply}");
+}
