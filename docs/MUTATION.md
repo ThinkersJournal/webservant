@@ -180,3 +180,9 @@ The timeout is not a catch: `src/main.rs:276:50`, `==` to `!=` in `main`, the sa
 `cargo mutants --file src/settings.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `2c01c9a` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1361 s). `--list --file src/settings.rs` printed 10 mutants first. Unmutated baseline: 141 s build, 56 s test, passed. **10 mutants: 7 caught, 2 unviable, 1 missed, 0 timeouts** (7 + 2 + 1 + 0 = 10; the output files hold 7, 2, 1 and 0 lines).
 
 Missed: `src/settings.rs:159:17`, delete match arm `(None, None)` in `Site::from_settings`. That arm is reached only if the `tls` table differs from `TlsFiles::default()` while both `cert` and `key` are `None`. `TlsFiles` has exactly those two fields (`src/settings.rs:44-49`), so a table that is not the default has at least one of them set, and the arm cannot be reached. Disposition: **reasoned equivalent, not proven**. It would stop being equivalent if `TlsFiles` gained a field.
+
+## `src/error.rs` at `221ff5f` (run of 2026-12-26)
+
+`cargo mutants --file src/error.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `221ff5f` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1841 s). `--list --file src/error.rs` printed 2 mutants first. Unmutated baseline: 127 s build, 38 s test, passed. **2 mutants: 1 caught, 1 unviable, 0 missed, 0 timeouts** (1 + 1 + 0 + 0 = 2; the output files hold 1, 1, 0 and 0 lines).
+
+With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error.rs`, `files.rs`, `lib.rs`, `main.rs`, `proxy.rs`, `settings.rs`) has a record by name above. Code behind `#[cfg(unix)]` is not compiled on this machine and has no mutation result here.
