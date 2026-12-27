@@ -256,3 +256,13 @@ Like-for-like with run 9: one fresh Claude Sonnet agent (an AI agent, not a pers
 
 **What this run does not show.** One agent, not a person; Windows with Git Bash; a prebuilt program; the 21 s limit not observed by it.
 
+## Run 11, 2026-12-27: the run-9 task on the README at `55cc526` (the five gap fixes)
+
+Like-for-like with runs 9 and 10: one fresh Claude Sonnet agent (an AI agent, not a person), README only (copied out of `55cc526`) plus the program built from a tree whose `src/` is identical to `55cc526`'s; same task. Ports 19080/19081. Model output, condensed; the agent's labels are kept.
+
+**Worked, first attempt, no failed tries:** default `504` with body `gateway timeout` at 60.008 s; with `response_timeout_secs = 90` and `idle_timeout_secs = 90`, `200` at 75.011 s; with `connect_timeout_secs = 70` the program printed the exact warning line (the one the README quotes) on stderr and `serving ...` on stdout and started. The agent redirected the streams to separate files to check. Its processes were stopped by PID.
+
+**Counts by kind: MISSING 0, UNCLEAR 4 (agent: three mild), WRONG 0.** Run 10 had MISSING 4, UNCLEAR 1. UNCLEAR: (a) the README never says in one place that a 75 s answer fails at 60 s by default so set `response_timeout_secs`; the agent did not test whether `idle_timeout_secs` is also needed (its worked example sets both); (b) the README says "`--proxy` is repeatable" only for the flag, not several routes in the file (the agent did not need it); (c) whether a 70 s connect timeout is honoured or capped (README: "a larger value is ended by the OS first (measured: about 21 s on Windows ...)"; not tested by the agent); (d) which keys of the first config example are required.
+
+**What this run does not show.** One agent, not a person; Windows with Git Bash; a prebuilt program; the agent never ran a connect to an unreachable address. The counts are one reader's, not a measure of the README.
+
