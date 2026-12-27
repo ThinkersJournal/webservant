@@ -243,3 +243,16 @@ One fresh agent (Claude Sonnet; an AI agent, not a person), given only the READM
 **Not changed in this commit:** no README text was changed on this branch; the four gaps are recorded here for a README change that gets its own test (a timeout key in the README's config example, which `the_readme_config_file_example_parses_and_has_its_proxy_entry` would parse).
 
 **What this run does not show.** One agent, not a person; one task on Windows with Git Bash; a prebuilt binary, so installation was not exercised; the agent never ran a connect to an unreachable address, so the 21 s limit was not observed by it.
+
+## Run 10, 2026-12-27: the same task as run 9, on the README at `f27ce0a` (the fixes branch)
+
+Like-for-like with run 9: one fresh Claude Sonnet agent (an AI agent, not a person), README only (copied out of `f27ce0a`) plus the program built by the gate of that tree (`src/` identical to `f27ce0a`); same task (a Python upstream that answers after 75 s; make it work from the README; then a 70 s connect timeout and what is printed at startup). Ports 18080/18081 this time. Model output, condensed.
+
+**Worked:** default run `504` (body `gateway timeout`) at 60.01 s; with a config file and `response_timeout_secs = 90`, `200` at 75.01 s; with `connect_timeout_secs = 70` the program printed the warning on stderr and `serving ...` on stdout, and started. Its processes were stopped by PID.
+
+**The four gaps of run 9 were not hit:** it took the key name from the README's example, knew from the README there is no command-line flag and went to a config file, read the 60 s `504` as the response head case from the new sentence, and named stderr correctly. One of them came back as a weaker UNCLEAR: it said the README never states which timeout a 75 s answer meets, though it inferred it correctly from the sentence.
+
+**Gaps the agent reported, by kind (not fixed here):** MISSING 4: `connect_timeout_secs` and `idle_timeout_secs` are not shown in a TOML example (it guessed the same inline table, and that worked); the exact warning text is not given; no worked example of a slow upstream in one place; the `504` body text is not named. UNCLEAR 1: that `--proxy` cannot take timeouts and a config file cannot be mixed with other site flags (the README says "with no other site option beside it"). WRONG 0. Also noted and not README gaps: stopping a background process under Git Bash on Windows.
+
+**What this run does not show.** One agent, not a person; Windows with Git Bash; a prebuilt program; the 21 s limit not observed by it.
+
