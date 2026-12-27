@@ -225,3 +225,21 @@ One fresh agent (Claude Sonnet; an AI agent, not a person), the same task as run
 **Stop rule (set by the PM): 0 verified gaps, or two equal counts with a reason.** Counts by run on this task: run 6 = 2, run 7 = 0. Met by the zero.
 
 **What this run does not show.** One agent, not a person; plain HTTP only; Windows with Git Bash; the same task twice, so it says nothing about other tasks (run 5a to 5d covered a library task).
+
+## Run 9, 2026-12-27: the proxy timeout task on the README at `3f78d7d` (0.7.6 plus the connect warning)
+
+One fresh agent (Claude Sonnet; an AI agent, not a person), given only the README (copied out of `3f78d7d`) and a prebuilt `webservant.exe` of that tree (built at `117e7ae`, whose `src/` is the same; no building, no source). Task: serve a folder and forward `/slow` to a Python server that answers after 75 s; make that work using only what the README names; then set the connect timeout for the route to 70 s and report what the program prints at startup. Model output, condensed; the quoted README sentences were checked against the file.
+
+**Worked:** the default run answered `504` after 60.01 s (the README's 60 s head default). With a config file and `response_timeout_secs = 100` on the route, `/slow/x` answered `200 done` after 75.01 s. With `connect_timeout_secs = 70` added, startup printed on stderr `webservant: warning: proxy /slow: the connect timeout 70s is above 21s; the operating system may end a connect sooner (measured on Windows only: about 21s)` and the request still answered. The agent's own processes were stopped by PID and the ports were free.
+
+**Verified README gaps hit: 4.**
+1. MISSING: the key name. README line 67 says the timeouts are "settings per route (`proxy_with`, or `*_timeout_secs` in `Settings`)"; it does not say that `response_timeout_secs` is the 60 s head timeout, or that it goes inside a `proxy = [{ ... }]` entry. The agent tried `response_head_timeout_secs`, `head_timeout_secs` and `read_timeout_secs` first (each refused with a line and column) and then `response_timeout_secs`.
+2. MISSING: the README lists no command-line flag for the timeouts and does not say a config file is the way. (The agent also quoted "each with the name the command line has" for this; that sentence, line 31, is about the Rust builder, so it is not a gap of this kind.)
+3. MISSING: which timeout a slow upstream meets. The agent had to infer that waiting 75 s before answering is the "response head" case.
+4. UNCLEAR: the warning is written to stderr; the README says "prints a warning at startup" and not which stream.
+
+**Not counted:** `The Rust version prints nothing while it runs (that is success); the command prints one serving line` is about a run with no warning; with the warning the command also prints a warning line on stderr. The sentence is true of a site with no long connect timeout; it was not changed. The agent ran `--help` once, which the README does not mention. Other python processes on the machine were not touched.
+
+**Not changed in this commit:** no README text was changed on this branch; the four gaps are recorded here for a README change that gets its own test (a timeout key in the README's config example, which `the_readme_config_file_example_parses_and_has_its_proxy_entry` would parse).
+
+**What this run does not show.** One agent, not a person; one task on Windows with Git Bash; a prebuilt binary, so installation was not exercised; the agent never ran a connect to an unreachable address, so the 21 s limit was not observed by it.
