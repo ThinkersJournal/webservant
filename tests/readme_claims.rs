@@ -180,6 +180,8 @@ fn the_readme_config_file_example_parses_and_has_its_proxy_entry() {
     assert_eq!(settings.proxy.len(), 1);
     assert_eq!(settings.proxy[0].prefix, "/api");
     assert_eq!(settings.proxy[0].upstream, "http://127.0.0.1:3000");
+    // The key name a reader needs for a longer wait is in the example, with the value the README says is the default.
+    assert_eq!(settings.proxy[0].response_timeout_secs, Some(60));
     webservant::Site::from_settings(&settings).expect("the example builds a site");
 }
 
@@ -265,4 +267,33 @@ fn the_connect_timeout_texts_and_the_warning_threshold_agree() {
     };
     assert!(site(limit).proxy_warnings().is_empty(), "at {limit} s");
     assert_eq!(site(limit + 1).proxy_warnings().len(), 1, "above {limit} s");
+}
+
+/// What a reader of the README learns about the timeouts: where they are set (no command-line flag; the program refuses one), which one a slow
+/// upstream meets (the behaviour is `proxy::a_response_timeout_makes_a_504_and_the_default_waits` and `proxy::an_idle_timeout_cuts_off_a_response_that_goes_quiet`),
+/// and where the startup warning goes.
+#[test]
+fn the_readme_says_where_the_timeouts_are_set_and_which_one_a_slow_upstream_meets() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", " ")
+        .replace('\n', " ");
+    let readme: String = readme.split_whitespace().collect::<Vec<_>>().join(" ");
+    for needle in [
+        "There is no command-line flag for the timeouts",
+        "an app that accepts the connection and sends nothing meets the response head timeout",
+        "an app that sends its head and then goes quiet meets the quiet body timeout",
+        "the program prints a warning on standard error",
+    ] {
+        assert!(readme.contains(needle), "README.md lacks: {needle}");
+    }
+    // The first sentence is true: the program refuses a timeout flag as a mistake (exit 2), for both spellings a reader might try.
+    for flag in ["--connect-timeout-secs", "--proxy-timeout"] {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_webservant"))
+            .args(["serve", flag, "5"])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(2), "{flag}");
+    }
 }
