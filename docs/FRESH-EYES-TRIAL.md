@@ -266,3 +266,12 @@ Like-for-like with runs 9 and 10: one fresh Claude Sonnet agent (an AI agent, no
 
 **What this run does not show.** One agent, not a person; Windows with Git Bash; a prebuilt program; the agent never ran a connect to an unreachable address. The counts are one reader's, not a measure of the README.
 
+## Run 12: README and program at 6d8b618 (2026-12-27)
+
+Like-for-like with runs 9 to 11: one fresh Claude Sonnet agent (an AI agent, not a person), README only (identical to `6d8b618`) plus the program built by the gate of that tree; same task. Ports 20080/20081. A first attempt was cut off by a laptop reboot and left no report; this is a fresh agent in a clean directory. Model output, condensed; the agent's labels are kept.
+
+**Worked:** default `504` with body `gateway timeout` at 60.06 s; with a config file and `response_timeout_secs = 90`, `200` at 75.01 s; with `connect_timeout_secs = 70` added, the warning the README quotes appeared on stderr, `serving ...` on stdout, and the request still returned `200`.
+
+**Counts by kind: MISSING 3, UNCLEAR 1, WRONG 0.** MISSING: the `serving ...` line's text and stream are not given; nothing says whether a proxy timeout is logged (the 504 printed nothing); what a request for the bare route prefix (`/slow`) does is not described (it matched, and the upstream received `/`). UNCLEAR: the connect-timeout sentence in "Reverse proxy" is long and does not say plainly what "a larger value" is compared with.
+
+**What this run does not show.** One agent, not a person; Windows; a prebuilt program; no connect to an unreachable address; the program was launched from Python, so the Git Bash path form was not exercised.
