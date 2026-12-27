@@ -73,7 +73,7 @@ standard names of the mechanisms; skip them until you need them.
 - **Will it work here?** `webservant check --name example.org --acme you@example.org --files ./public` (or `Site::check_reachable()`) does one real
   issuance against Let's Encrypt **staging** with a throwaway store, keeps nothing, and tells you which step failed (for example that the certificate
   authority could not reach port 80 on this machine). Run it before the real thing.
-- **A config file.** `webservant serve --config site.toml` (or `check`) takes the whole site from a TOML file of `Settings`, with no other site option beside it.
+- **A config file.** `webservant serve --config site.toml` (or `check`) takes the whole site from a TOML file of `Settings`; `--config` cannot be combined with other site options (the program refuses it and says so): put them in the file.
   A misspelled key or a wrong value is refused with its line and column (the file is never quoted). Relative paths are relative to the directory you run it from.
 
   ```toml
@@ -87,6 +87,19 @@ standard names of the mechanisms; skip them until you need them.
   ```sh
   webservant serve --config site.toml
   ```
+
+  To proxy an app that is slow to answer, set the timeouts on its route in the file (there is no command-line flag for them; all three are whole
+  seconds; the app's response head is the wait for its first answer, the quiet body is the longest gap while it sends):
+
+  ```toml
+  name = "localhost"
+  files = "./public"
+  proxy = [{ prefix = "/slow", upstream = "http://127.0.0.1:3000", connect_timeout_secs = 10, response_timeout_secs = 90, idle_timeout_secs = 90 }]
+  ```
+
+  When the response head is not there in time the answer is `504` with the body `gateway timeout` (an app that refuses the connection is `502` with `bad gateway`; a connect that times out is also `504`).
+  A connect timeout above 21 s makes the program print one line on standard error at startup, then start anyway; for a route `/slow` with
+  `connect_timeout_secs = 70` the line is: `webservant: warning: proxy /slow: the connect timeout 70s is above 21s; the operating system may end a connect sooner (measured on Windows only: about 21s)`.
 
 - **Configuration as data.** `Settings` (serde; a misspelled key is an error that names it) and `Site::from_settings` build the same site as the
   builder and the command line, so a settings system or a file in any serde format can drive it with no code. `configurant.toml` is the schema that lets
