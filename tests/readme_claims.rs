@@ -379,7 +379,7 @@ fn the_readme_answers_what_is_required_how_many_routes_and_what_a_slow_app_needs
     for needle in [
         "Only `name` is required",
         "`proxy` takes any number of routes",
-        "to let a slow first answer through, set only `response_timeout_secs`",
+        "To let a slow first answer through, set only `response_timeout_secs`",
         "`idle_timeout_secs` matters only once the answer has started and then goes quiet",
         "webservant does not cap `connect_timeout_secs`",
     ] {
