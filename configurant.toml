@@ -159,7 +159,7 @@ description = "the app, such as http://127.0.0.1:3000"
 key = "connect_timeout_secs"
 type = "int"
 min = 1
-description = "seconds allowed to open a connection to the app (default 5)"
+description = "seconds allowed to open a connection to the app, up to the operating system's own connect limit; a larger value is ended by the OS first (measured: about 21 s on Windows; Linux not run). Default 5"
 
 [[table.field]]
 key = "response_timeout_secs"

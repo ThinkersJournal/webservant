@@ -142,3 +142,62 @@ Missed, the same two as the run at `4e06e29`, both still argued equivalent and *
 - `src/files.rs:166:24`, `||` to `&&` in `Files::component_ok`: a `.` or `..` part passes the first check but the same function then refuses it at `part.ends_with('.')`, so the result is the same for every input (applied by hand earlier: the existing unit tests still pass).
 
 The totals are the same as at `4e06e29` (75, 66, 7, 2); why the new tests did not move them is not established.
+
+## `src/proxy.rs` at `4fbd858` (run of 2026-12-26)
+
+`cargo mutants --file src/proxy.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `4fbd858` with its own `CARGO_TARGET_DIR`, through the build slot (wait 70 s). `--list --file src/proxy.rs` printed 67 mutants first. Unmutated baseline: 124 s build, 51 s test, passed. **67 mutants: 62 caught, 3 unviable, 0 missed, 2 timeouts** (62 + 3 + 0 + 2 = 67; the output files hold 62, 3, 0 and 2 lines).
+
+The two timeouts are not catches:
+- `src/proxy.rs:285:15`, `+=` to `*=` in `decode` (`i += 3` after a decoded `%XX`).
+- `src/proxy.rs:288:15`, `+=` to `*=` in `decode` (`i += 1` for any other byte).
+
+Mechanism, read from the code and not measured separately: `i` starts at 0, and `0 * 3` and `0 * 1` are 0, so under either mutant the loop never moves past its first byte and `out.push` runs without end. The test run hangs and the 300 s timeout ends it; no assertion can fail, because the function never returns. They stay recorded as timeouts. Whether a test that bounds `decode` by time would be worth having is not decided.
+
+Rerun of only these two (`--re 'replace \+= with \*= in decode'`, `--timeout 300`, same settings, a copy at `ff09819`, whose code is that of `4fbd858`; build-slot wait 331 s): `--list` printed exactly the two mutants first. Unmutated baseline 152 s build and 42 s test, passed. Both timed out again at 300 s, 7.1 times the baseline test time: 2 mutants, 2 timeouts. Classification: **detected by hang** for both: the baseline never hangs, and the mutant does, for the reason read from the code above. This is a detection by the harness's timeout and not by a failed assertion, so these two stay counted as timeouts, not as caught.
+
+## `src/lib.rs` at `1170b4f` (run of 2026-12-26)
+
+`cargo mutants --file src/lib.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `1170b4f` with its own `CARGO_TARGET_DIR`, through the build slot (wait 475 s). `--list --file src/lib.rs` printed 60 mutants first. Unmutated baseline: 112 s build, 41 s test, passed. **60 mutants: 29 caught, 30 unviable, 1 missed, 0 timeouts** (29 + 30 + 1 + 0 = 60; the output files hold 29, 30, 1 and 0 lines). The earlier record for this file (`f1b2593`) was 60 mutants, 23 caught, 30 unviable, 7 missed.
+
+Missed: `src/lib.rs:563:13`, delete match arm `(Ok(mut close), Ok(mut shutdown))` in `shutdown_signal` (the `#[cfg(windows)]` block). With the arm gone, the `_` arm waits for Ctrl-C alone. The two differ only when Windows sends a console-close or system-shutdown event, which no test here sends: a test would have to close the console of the process under test. Disposition: **reasoned equivalent for every test that can run here, not proven.** The Unix block of the same function is not compiled on this run, and has no mutation record.
+
+## `src/acme.rs` at `8c2b6b4` (run of 2026-12-26)
+
+`cargo mutants --file src/acme.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `8c2b6b4` (code identical to the tested head `4fbd858` for `src/`; the commits after it change only `docs/MUTATION.md`) with its own `CARGO_TARGET_DIR`, through the build slot. `--list --file src/acme.rs` printed 116 mutants first. Unmutated baseline: 192 s build, 45 s test, passed. **116 mutants: 74 caught, 41 unviable, 1 missed, 0 timeouts** (74 + 41 + 1 + 0 = 116; the finished run's output files hold 74, 41, 1 and 0 lines). The earlier record in the run of 2026-12-21 was 111 mutants, 55 caught, 41 unviable, 15 missed.
+
+Missed: `src/acme.rs:457:5`, replace `restrict_dir` with `Ok(())`. That line is the `#[cfg(unix)]` variant of `restrict_dir`; this run is on Windows, so the mutated body is not compiled and no test can fail. It is not a catch and not shown missed on Unix. `on_unix_the_store_directory_is_mode_0700` (`tests/acme_fake.rs:683`) is the test that would be expected to fail under it on Linux; that was **not run here** and is not claimed. The Windows variant (`restrict_dir` at line 483, with `sid_from_whoami`) was mutated and none of its mutants survived.
+
+Two runs of this ticket were started by mistake and ran at once against the same output directory; the second was stopped before it finished. The figures above are from the first, which ran to its end (its output was moved to `mutants.out.old` by the second one's start, and its summary line is the one quoted).
+
+## `src/main.rs` at `4557834` (run of 2026-12-26)
+
+`cargo mutants --file src/main.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `4557834` with its own `CARGO_TARGET_DIR`, through the build slot (wait 4206 s). `--list --file src/main.rs` printed 48 mutants first. Unmutated baseline: 128 s build, 40 s test, passed. **48 mutants: 46 caught, 1 unviable, 0 missed, 1 timeout** (46 + 1 + 0 + 1 = 48; the output files hold 46, 1, 0 and 1 lines). The earlier record (`fbca822`) was 48 mutants, 45 caught, 1 unviable, 1 missed, 1 timeout; the missed `suggestion::distance` mutant is now caught.
+
+The timeout is not a catch: `src/main.rs:276:50`, `==` to `!=` in `main`, the same one as before. It starts a server that does not stop, so the run ends at the 300 s limit (baseline test time 40 s, so 7.5 times) and no assertion fails. Detected by timeout, counted as a timeout.
+
+## `src/settings.rs` at `2c01c9a` (run of 2026-12-26)
+
+`cargo mutants --file src/settings.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `2c01c9a` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1361 s). `--list --file src/settings.rs` printed 10 mutants first. Unmutated baseline: 141 s build, 56 s test, passed. **10 mutants: 7 caught, 2 unviable, 1 missed, 0 timeouts** (7 + 2 + 1 + 0 = 10; the output files hold 7, 2, 1 and 0 lines).
+
+Missed: `src/settings.rs:159:17`, delete match arm `(None, None)` in `Site::from_settings`. That arm is reached only if the `tls` table differs from `TlsFiles::default()` while both `cert` and `key` are `None`. `TlsFiles` has exactly those two fields (`src/settings.rs:44-49`), so a table that is not the default has at least one of them set, and the arm cannot be reached. Disposition: **reasoned equivalent, not proven**. It would stop being equivalent if `TlsFiles` gained a field.
+
+## `src/error.rs` at `221ff5f` (run of 2026-12-26)
+
+`cargo mutants --file src/error.rs --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, in a throwaway copy at `221ff5f` with its own `CARGO_TARGET_DIR`, through the build slot (wait 1841 s). `--list --file src/error.rs` printed 2 mutants first. Unmutated baseline: 127 s build, 38 s test, passed. **2 mutants: 1 caught, 1 unviable, 0 missed, 0 timeouts** (1 + 1 + 0 + 0 = 2; the output files hold 1, 1, 0 and 0 lines).
+
+With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error.rs`, `files.rs`, `lib.rs`, `main.rs`, `proxy.rs`, `settings.rs`) has a record by name above. Code behind `#[cfg(unix)]` is not compiled on this machine and has no mutation result here.
+
+## Tests added for the misses (2026-12-26)
+
+- `src/acme.rs:457:5` (the `#[cfg(unix)]` `restrict_dir`): `on_unix_a_store_directory_that_already_exists_open_to_all_is_made_0700` (`tests/acme_fake.rs`) creates the store with mode 0777 before the site starts and expects 0700, so it does not depend on the process's umask. It compiles on Linux only and was **not run here**; the ubuntu job of CI is where it runs. It has not been shown red under the mutant.
+- `src/settings.rs:159:17` (the `(None, None)` arm): `tls_files_has_only_a_cert_and_a_key` (`src/settings.rs`) destructures `TlsFiles` with both fields, so it stops compiling if a field is added. It passes (1 of 1 here). It is a named hand check on the reasoning above, not a mutation kill: the mutant still survives.
+- `src/main.rs:276:50` (timeout): the unmutated baseline was run once (40 s test), so "never hangs" rests on that one sample and on the code. A second unmutated run (`cargo test --locked` at `411f2db`, through the build slot, build cached) passed in full: 17 result lines for 17 test binaries, none failed, exit 0, and the binaries' own times add up to about 35 s. Two samples now, both passing, against the 300 s limit.
+
+## `default_store` (the README claim 38 code), two runs of 2026-12-26
+
+`cargo mutants --file src/lib.rs --re default_store --jobs 1 --timeout 300`, cargo-mutants 27.1.0, the whole suite as the test set, throwaway copies, own `CARGO_TARGET_DIR`, through the build slot.
+
+- **At `966ac8c`** (`--list` printed 6; baseline 99 s build, 36 s test, passed): **6 mutants: 4 caught, 0 unviable, 2 missed, 0 timeouts** (4 + 0 + 2 + 0 = 6). Missed: `src/lib.rs:600:9` and `601:9`, delete the `"LOCALAPPDATA"` and `"XDG_DATA_HOME"` match arms in the closure `default_store` passed to `default_store_in`. They stayed missed; they were not argued away. The code was changed instead: `default_store_in` takes the three values as arguments, and there is no closure or arm.
+- **At `70c08a5`** (the changed code; `--list` printed 4): **4 mutants: 4 caught, 0 unviable, 0 missed, 0 timeouts** (4 + 0 + 0 + 0 = 4). They are `default_store` and `default_store_in` each replaced with `None` and with `Some(Default::default())`.
+
+Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not cargo-mutants): with the Windows branch reading `home` instead of `local_app_data`, `the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables` fails by name and the other store test passes; unbroken, both pass.

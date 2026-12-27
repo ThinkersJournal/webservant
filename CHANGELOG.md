@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6 - 2026-12-27 (allocated by pm-assist; refactor, docs, not breaking)
+
+- Docs: the connect timeout is described as the wait to open a connection, up to the operating system's own connect limit (README, `ProxyOptions`, `ProxyRoute`, `configurant.toml`); in 0.7.0 the docs described the connect timeout as honoured at any value; the OS limit ends the wait first.
+
 ## 0.7.5 - 2026-12-26 (allocated by pm-assist; tests and docs, not breaking)
 
 - Tests for README claims, proxy, TLS, config file and secret-store behaviour; README claims census; no behaviour change.

@@ -593,14 +593,27 @@ fn check_address(what: &str, value: &str) -> Result<()> {
 }
 
 fn default_store() -> Option<PathBuf> {
-    let base = if cfg!(windows) {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    default_store_in(
+        cfg!(windows),
+        std::env::var_os("LOCALAPPDATA"),
+        std::env::var_os("XDG_DATA_HOME"),
+        std::env::var_os("HOME"),
+    )
+}
+
+/// The default store for the given platform from the values of `LOCALAPPDATA`, `XDG_DATA_HOME` and `HOME` (so a test needs no real environment).
+fn default_store_in(
+    windows: bool,
+    local_app_data: Option<std::ffi::OsString>,
+    xdg_data_home: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    let base = if windows {
+        local_app_data.map(PathBuf::from)
     } else {
-        std::env::var_os("XDG_DATA_HOME")
+        xdg_data_home
             .map(PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME").map(|h| Path::new(&h).join(".local").join("share"))
-            })
+            .or_else(|| home.map(|h| Path::new(&h).join(".local").join("share")))
     };
     base.map(|b| b.join("webservant"))
 }
@@ -749,6 +762,37 @@ mod tests {
         let p = default_store().expect("this box has a data folder");
         assert!(p.ends_with("webservant"), "{p:?}");
         assert!(p.components().count() > 1, "{p:?}");
+    }
+
+    fn s(v: &str) -> Option<std::ffi::OsString> {
+        Some(v.into())
+    }
+
+    #[test]
+    fn the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables() {
+        assert_eq!(
+            default_store_in(true, s("L"), s("X"), s("H")),
+            Some(Path::new("L").join("webservant"))
+        );
+        assert_eq!(default_store_in(true, None, s("X"), s("H")), None);
+    }
+
+    #[test]
+    fn the_store_is_under_xdg_data_home_then_home_on_unix_and_ignores_localappdata() {
+        assert_eq!(
+            default_store_in(false, s("L"), s("X"), s("H")),
+            Some(Path::new("X").join("webservant"))
+        );
+        assert_eq!(
+            default_store_in(false, s("L"), None, s("H")),
+            Some(
+                Path::new("H")
+                    .join(".local")
+                    .join("share")
+                    .join("webservant")
+            )
+        );
+        assert_eq!(default_store_in(false, s("L"), None, None), None);
     }
 
     #[test]
