@@ -98,7 +98,7 @@ standard names of the mechanisms; skip them until you need them.
           { prefix = "/api", upstream = "http://127.0.0.1:4000" }]
   ```
 
-  Only `name` is required; every other key has a default. `proxy` takes any number of routes (one `{ ... }` each, as above); each has its own timeouts. To let a slow first answer through, set only `response_timeout_secs`: `idle_timeout_secs` matters only once the answer has started and then goes quiet. webservant does not cap `connect_timeout_secs`: the value is used as given, and the operating system may end the wait sooner (the warning below says so).
+  Only `name` is required, besides something to serve (`files` or a `proxy` entry); every other key has a default. `proxy` takes any number of routes (one `{ ... }` each, as above); each has its own timeouts. To let a slow first answer through, set only `response_timeout_secs`: `idle_timeout_secs` matters only once the answer has started and then goes quiet. webservant does not cap `connect_timeout_secs`: the value is used as given, and the operating system may end the wait sooner (the warning below says so).
 
   When the response head is not there in time the answer is `504` with the body `gateway timeout` (an app that refuses the connection is `502` with `bad gateway`; a connect that times out is also `504`).
   A connect timeout above 21 s makes the program print one line on standard error at startup, then start anyway; for a route `/slow` with
