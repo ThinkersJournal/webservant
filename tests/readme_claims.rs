@@ -371,8 +371,10 @@ fn the_readme_answers_what_is_required_how_many_routes_and_what_a_slow_app_needs
         .unwrap();
     let settings: webservant::Settings = toml::from_str(block).unwrap();
     assert_eq!(settings.proxy.len(), 2);
-    assert!(toml::from_str::<webservant::Settings>("name = \"x\"").is_ok());
-    assert!(toml::from_str::<webservant::Settings>("files = \"x\"").is_err());
+    // `name` is what a file must have: with it and a folder the site builds; a folder without a name is refused when the site is built (`src/settings.rs:99`).
+    let built = |text: &str| webservant::Site::from_settings(&toml::from_str(text).unwrap());
+    assert!(built("name = \"x\"\nfiles = \"x\"").is_ok());
+    assert!(built("files = \"x\"").is_err());
     let readme = one_line(&readme);
     for needle in [
         "Only `name` is required",
