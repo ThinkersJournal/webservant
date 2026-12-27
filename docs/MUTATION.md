@@ -209,7 +209,7 @@ Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not 
 - `src/lib.rs:238:9`, `Site::proxy_warnings` replaced with `vec![]`, `vec![String::new()]` and `vec!["xyzzy".into()]`: caught.
 - `src/proxy.rs:299:5`, `connect_timeout_warning` replaced with `None`, `Some(String::new())` and `Some("xyzzy".into())`: caught.
 - `src/proxy.rs:300:30`, `>` replaced with `==`, `<` and `>=` in `connect_timeout_warning`: caught (the `>=` one is the boundary: 21 s is silent, 22 s warns).
-- `src/main.rs:223:17` and `224:17`, delete the field `prefix` and the field `upstream` from the `ProxyRoute` expression in `settings_from_args_with`: caught. Why these two matched the pattern is not explained here: they are not in the new functions. They stay in the count as listed.
+- `src/main.rs:223:17` and `224:17`, delete the field `prefix` and the field `upstream` from the `ProxyRoute` expression in `settings_from_args_with`: caught. They are not in the new functions: the list shows them for any `--re` (see "Naming the mutants of one file" below), so they are in the count of eleven but not mutants of the warning code. They stay in the count as listed.
 
 The control: `--list` for the same pattern at the same head names the new functions, so the pattern reaches the warning code (nine of the eleven are in it). Which test caught each mutant was not read from the output. The red-first run of the tests (before the function was written, against a stub returning `None`) is in the branch history: the three warning tests failed and the two control tests passed.
 
