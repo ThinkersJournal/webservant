@@ -212,3 +212,8 @@ Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not 
 - `src/main.rs:223:17` and `224:17`, delete the field `prefix` and the field `upstream` from the `ProxyRoute` expression in `settings_from_args_with`: caught. Why these two matched the pattern is not explained here: they are not in the new functions. They stay in the count as listed.
 
 The control: `--list` for the same pattern at the same head names the new functions, so the pattern reaches the warning code (nine of the eleven are in it). Which test caught each mutant was not read from the output. The red-first run of the tests (before the function was written, against a stub returning `None`) is in the branch history: the three warning tests failed and the two control tests passed.
+
+## Naming the mutants of one file (2026-12-27)
+
+`--re` does not narrow the two `src/main.rs` struct-field mutants: `cargo mutants --list --file src/main.rs --re zzzzqq` (a pattern nothing matches) prints exactly `src/main.rs:223:17` and `224:17`, while the same with `--file src/lib.rs` prints 0. To run exactly the mutants you name, use `--file`: `cargo mutants --list --file src/main.rs` lists 48 mutants, which include those two (`delete field prefix` and `delete field upstream` from `ProxyRoute` in `settings_from_args_with`), so a run with `--file src/main.rs` covers them for real. Both are killed by `tests::flags_become_settings`.
+
