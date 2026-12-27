@@ -357,3 +357,30 @@ fn the_readme_quotes_the_warning_the_504_body_and_the_config_refusal_as_the_prog
     assert!(String::from_utf8_lossy(&o.stderr).contains(said));
     assert!(readme.contains(said), "README.md does not say: {said}");
 }
+
+/// What run 11's reader was unsure of: which keys are required (`settings::only_the_name_is_needed_and_the_rest_defaults`), that `proxy` takes several routes
+/// (the README's slow-app block has two, parsed here), that a slow first answer needs only `response_timeout_secs` (`proxy::a_response_timeout_makes_a_504_and_the_default_waits`,
+/// whose control lets a 3 s head wait through on the default idle timeout), and that the connect timeout is used as given (the warning line carries the 70 s).
+#[test]
+fn the_readme_answers_what_is_required_how_many_routes_and_what_a_slow_app_needs() {
+    let readme = readme_text();
+    let block = readme
+        .split("```toml\n")
+        .nth(2)
+        .and_then(|rest| rest.split("```").next())
+        .unwrap();
+    let settings: webservant::Settings = toml::from_str(block).unwrap();
+    assert_eq!(settings.proxy.len(), 2);
+    assert!(toml::from_str::<webservant::Settings>("name = \"x\"").is_ok());
+    assert!(toml::from_str::<webservant::Settings>("files = \"x\"").is_err());
+    let readme = one_line(&readme);
+    for needle in [
+        "Only `name` is required",
+        "`proxy` takes any number of routes",
+        "to let a slow first answer through, set only `response_timeout_secs`",
+        "`idle_timeout_secs` matters only once the answer has started and then goes quiet",
+        "webservant does not cap `connect_timeout_secs`",
+    ] {
+        assert!(readme.contains(needle), "README.md lacks: {needle}");
+    }
+}
