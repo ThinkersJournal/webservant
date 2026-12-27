@@ -224,3 +224,45 @@ async fn the_three_call_serve_program_serves_files_until_it_is_stopped() {
     assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
     assert!(reply.ends_with("from serve"), "{reply}");
 }
+
+/// The connect-timeout sentences (README, `ProxyOptions`, `ProxyRoute`, `configurant.toml`) and the program use one number: the README names the
+/// threshold of the startup warning, and a site warns above it and not at it. A wording or a number changed in one place and not the others fails.
+#[test]
+fn the_connect_timeout_texts_and_the_warning_threshold_agree() {
+    use webservant::ProxyOptions;
+    let readme = include_str!("../README.md");
+    let marker = "connect timeout is above ";
+    let at = readme
+        .find(marker)
+        .expect("the README names the warning threshold")
+        + marker.len();
+    let limit: u64 = readme[at..]
+        .split(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .expect("a number of seconds follows");
+    for (name, text) in [
+        ("README.md", readme),
+        ("src/proxy.rs", include_str!("../src/proxy.rs")),
+        ("src/settings.rs", include_str!("../src/settings.rs")),
+        ("configurant.toml", include_str!("../configurant.toml")),
+    ] {
+        assert!(
+            text.contains(&format!("about {limit} s on Windows; Linux not run")),
+            "{name} does not carry the measured limit {limit}"
+        );
+    }
+    let site = |secs: u64| {
+        Site::new("localhost").proxy_with(
+            "/x",
+            "http://127.0.0.1:1",
+            ProxyOptions {
+                connect_timeout: Duration::from_secs(secs),
+                ..ProxyOptions::default()
+            },
+        )
+    };
+    assert!(site(limit).proxy_warnings().is_empty(), "at {limit} s");
+    assert_eq!(site(limit + 1).proxy_warnings().len(), 1, "above {limit} s");
+}
