@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.7 - 2026-12-28 (allocated by pm-assist; additive)
 
 - New: `webservant` prints one line on stderr at startup for each proxy route whose connect timeout is above 21 s (the shortest operating-system limit measured, on Windows), and `Site::proxy_warnings()` returns the same lines. Nothing else changes: the value is kept.
 
