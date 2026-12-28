@@ -201,3 +201,19 @@ With this, every file cargo-mutants mutates in this crate (`src/acme.rs`, `error
 - **At `70c08a5`** (the changed code; `--list` printed 4): **4 mutants: 4 caught, 0 unviable, 0 missed, 0 timeouts** (4 + 0 + 0 + 0 = 4). They are `default_store` and `default_store_in` each replaced with `None` and with `Some(Default::default())`.
 
 Red-first for the claim 38 tests at `70c08a5`, by hand in a throwaway copy (not cargo-mutants): with the Windows branch reading `home` instead of `local_app_data`, `the_store_is_under_localappdata_on_windows_and_ignores_the_unix_variables` fails by name and the other store test passes; unbroken, both pass.
+
+## Run of 2026-12-27: the connect-timeout warning (row 13)
+
+`cargo mutants --jobs 1 --timeout 300 --re 'connect_timeout_warning|proxy_warnings'`, cargo-mutants 27.1.0, the whole suite as the test set, in `webservant-wt-l` at `9035264` (the same `src/` and `tests/` as `117e7ae` on `main` `900112e`: `git diff 9035264 117e7ae -- src tests` is empty), through the build slot (mutation-slot wait 11,678 s, build-slot wait 931 s). `--list` printed 11 mutants first, and they are the 11 below. Unmutated baseline: 111 s build, 45 s test, passed. **11 mutants: 11 caught, 0 unviable, 0 missed, 0 timeouts** (11 + 0 + 0 + 0 = 11; `caught.txt` holds 11 lines and `missed.txt`, `unviable.txt` and `timeout.txt` hold 0).
+
+- `src/lib.rs:238:9`, `Site::proxy_warnings` replaced with `vec![]`, `vec![String::new()]` and `vec!["xyzzy".into()]`: caught.
+- `src/proxy.rs:299:5`, `connect_timeout_warning` replaced with `None`, `Some(String::new())` and `Some("xyzzy".into())`: caught.
+- `src/proxy.rs:300:30`, `>` replaced with `==`, `<` and `>=` in `connect_timeout_warning`: caught (the `>=` one is the boundary: 21 s is silent, 22 s warns).
+- `src/main.rs:223:17` and `224:17`, delete the field `prefix` and the field `upstream` from the `ProxyRoute` expression in `settings_from_args_with`: caught. They are not in the new functions: the list shows them for any `--re` (see "Naming the mutants of one file" below), so they are in the count of eleven but not mutants of the warning code. They stay in the count as listed.
+
+The control: `--list` for the same pattern at the same head names the new functions, so the pattern reaches the warning code (nine of the eleven are in it). Which test caught each mutant was not read from the output. The red-first run of the tests (before the function was written, against a stub returning `None`) is in the branch history: the three warning tests failed and the two control tests passed.
+
+## Naming the mutants of one file (2026-12-27)
+
+`--re` does not narrow the two `src/main.rs` struct-field mutants: `cargo mutants --list --file src/main.rs --re zzzzqq` (a pattern nothing matches) prints exactly `src/main.rs:223:17` and `224:17`, while the same with `--file src/lib.rs` prints 0. To run exactly the mutants you name, use `--file`: `cargo mutants --list --file src/main.rs` lists 48 mutants, which include those two (`delete field prefix` and `delete field upstream` from `ProxyRoute` in `settings_from_args_with`), so a run with `--file src/main.rs` covers them for real. Both are killed by `tests::flags_become_settings`.
+

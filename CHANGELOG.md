@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7 - 2026-12-28 (allocated by pm-assist; additive)
+
+- New: `webservant` prints one line on stderr at startup for each proxy route whose connect timeout is above 21 s (the shortest operating-system limit measured, on Windows), and `Site::proxy_warnings()` returns the same lines. Nothing else changes: the value is kept.
+
 ## 0.7.6 - 2026-12-27 (allocated by pm-assist; refactor, docs, not breaking)
 
 - Docs: the connect timeout is described as the wait to open a connection, up to the operating system's own connect limit (README, `ProxyOptions`, `ProxyRoute`, `configurant.toml`); in 0.7.0 the docs described the connect timeout as honoured at any value; the OS limit ends the wait first.
