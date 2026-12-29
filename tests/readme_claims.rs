@@ -297,3 +297,92 @@ fn the_readme_says_where_the_timeouts_are_set_and_which_one_a_slow_upstream_meet
         assert_eq!(o.status.code(), Some(2), "{flag}");
     }
 }
+
+fn readme_text() -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n")
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The README's second `toml` block (a slow app, all three timeouts) parses as `Settings` and carries the three keys with the values the prose names.
+#[test]
+fn the_readme_shows_all_three_timeout_keys_in_a_parsed_toml_example() {
+    let readme = readme_text();
+    let block = readme
+        .split("```toml\n")
+        .nth(2)
+        .and_then(|rest| rest.split("```").next())
+        .expect("a second toml block in the README");
+    let text: String = block
+        .lines()
+        .map(|l| l.trim_start().to_owned() + "\n")
+        .collect();
+    let settings: webservant::Settings =
+        toml::from_str(&text).expect("the slow-app example is valid Settings");
+    let route = &settings.proxy[0];
+    assert_eq!(route.connect_timeout_secs, Some(10));
+    assert_eq!(route.response_timeout_secs, Some(90));
+    assert_eq!(route.idle_timeout_secs, Some(90));
+    webservant::Site::from_settings(&settings).expect("the example builds a site");
+}
+
+/// The warning line the README quotes is the one the program builds (`src/proxy.rs` `connect_timeout_warning`, printed by `src/main.rs` with the `webservant: warning: ` prefix),
+/// the `504` body it names is the one the proxy sends (`src/proxy.rs:210`; asserted by `proxy::a_response_timeout_makes_a_504_and_the_default_waits`), and the
+/// `--config` mixing refusal it names is the one the program prints (`src/main.rs:172`).
+#[test]
+fn the_readme_quotes_the_warning_the_504_body_and_the_config_refusal_as_the_program_prints_them() {
+    let readme = one_line(&readme_text());
+    let settings: webservant::Settings = toml::from_str(
+        "name = \"localhost\"\nproxy = [{ prefix = \"/slow\", upstream = \"http://127.0.0.1:1\", connect_timeout_secs = 70 }]\n",
+    )
+    .unwrap();
+    let site = webservant::Site::from_settings(&settings).unwrap();
+    let line = format!("webservant: warning: {}", site.proxy_warnings()[0]);
+    assert!(readme.contains(&line), "README.md does not quote: {line}");
+    assert!(
+        readme.contains("`504` with the body `gateway timeout`"),
+        "README.md does not name the 504 body"
+    );
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_webservant"))
+        .args(["serve", "--config", "s.toml", "--dotfiles"])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    let said = "`--config` cannot be combined with other site options";
+    assert!(String::from_utf8_lossy(&o.stderr).contains(said));
+    assert!(readme.contains(said), "README.md does not say: {said}");
+}
+
+/// What run 11's reader was unsure of: which keys are required (`settings::only_the_name_is_needed_and_the_rest_defaults`), that `proxy` takes several routes
+/// (the README's slow-app block has two, parsed here), that a slow first answer needs only `response_timeout_secs` (`proxy::a_response_timeout_makes_a_504_and_the_default_waits`,
+/// whose control lets a 3 s head wait through on the default idle timeout), and that the connect timeout is used as given (the warning line carries the 70 s).
+#[test]
+fn the_readme_answers_what_is_required_how_many_routes_and_what_a_slow_app_needs() {
+    let readme = readme_text();
+    let block = readme
+        .split("```toml\n")
+        .nth(2)
+        .and_then(|rest| rest.split("```").next())
+        .unwrap();
+    let settings: webservant::Settings = toml::from_str(block).unwrap();
+    assert_eq!(settings.proxy.len(), 2);
+    // `name` is what a file must have: with it and a folder the site builds; a folder without a name is refused when the site is built (`src/settings.rs:99`).
+    let built = |text: &str| webservant::Site::from_settings(&toml::from_str(text).unwrap());
+    assert!(built("name = \"x\"\nfiles = \"x\"").is_ok());
+    assert!(built("files = \"x\"").is_err());
+    let readme = one_line(&readme);
+    for needle in [
+        "Only `name` is required",
+        "`proxy` takes any number of routes",
+        "To let a slow first answer through, set only `response_timeout_secs`",
+        "`idle_timeout_secs` matters only once the answer has started and then goes quiet",
+        "webservant does not cap `connect_timeout_secs`",
+    ] {
+        assert!(readme.contains(needle), "README.md lacks: {needle}");
+    }
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8 - 2026-12-29 (allocated by pm-assist; docs and tests, not breaking)
+
+- Docs: the README shows the three proxy timeout keys, the required config keys and several routes in one file, what an app that answers slowly needs, the exact connect-timeout warning line, the `504` body, and that `--config` takes no other site option. Each is pinned by a test.
+
 ## 0.7.7 - 2026-12-28 (allocated by pm-assist; additive)
 
 - New: `webservant` prints one line on stderr at startup for each proxy route whose connect timeout is above 21 s (the shortest operating-system limit measured, on Windows), and `Site::proxy_warnings()` returns the same lines. Nothing else changes: the value is kept.
