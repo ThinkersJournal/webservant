@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.8 - 2026-12-29 (allocated by pm-assist; docs and tests, not breaking)
 
 - Docs: the README shows the three proxy timeout keys, the required config keys and several routes in one file, what an app that answers slowly needs, the exact connect-timeout warning line, the `504` body, and that `--config` takes no other site option. Each is pinned by a test.
 
